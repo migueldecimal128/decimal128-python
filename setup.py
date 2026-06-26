@@ -31,7 +31,19 @@ c_sources = sorted(glob.glob(os.path.join(C, "core", "src", "*.c"))) + sorted(
 # Portable baseline by default (so wheels run on any CPU of the target arch).
 # A source build may opt into a CPU-tuned build with DECIMAL128_BUILD_NATIVE=1
 # (do NOT use this for distributable wheels). See PythonWrapperPort.md Section 4.
-extra_compile_args = ["-O3"]
+#
+# -flto + -fvisibility=hidden: LTO inlines the wide-arithmetic kernels' helpers
+# (divPow10/U256), which live in separate .c files; without it the 34x34 multiply
+# runs ~47 ns instead of ~28. The hidden visibility is REQUIRED for LTO to bite --
+# Python extensions link with `-undefined dynamic_lookup`, so with default
+# visibility every d128_* symbol stays externally visible and LTO won't inline
+# them (only PyInit_* needs to be exported, and Cython forces that). LTO makes the
+# link slower; set DECIMAL128_BUILD_NO_LTO=1 for faster dev/editable rebuilds.
+extra_compile_args = ["-O3", "-fvisibility=hidden"]
+extra_link_args = []
+if os.environ.get("DECIMAL128_BUILD_NO_LTO") != "1":
+    extra_compile_args.append("-flto")
+    extra_link_args.append("-flto")
 if os.environ.get("DECIMAL128_BUILD_NATIVE") == "1":
     extra_compile_args.append("-march=native")
 
@@ -41,6 +53,7 @@ ext = Extension(
     include_dirs=[core_inc, prim_inc],
     define_macros=[("VERIFY_ENABLED", "0")],
     extra_compile_args=extra_compile_args,
+    extra_link_args=extra_link_args,
     libraries=["m"],  # U256Sqrt uses sqrt()
 )
 
