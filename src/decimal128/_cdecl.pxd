@@ -129,6 +129,27 @@ cdef extern from "decimal128.h":
     int64_t d128_toInt64TowardPositiveSignalInexact(D128 x, Context *ctxnull)
     int64_t d128_toInt64TowardNegativeSignalInexact(D128 x, Context *ctxnull)
 
+    # --- Elementary functions (IEEE 754-2019 Section 9.2) --------------------
+    # Bare ties-to-even + context forms (no `_rnd` receiver, per Section 11.2.3).
+    D128 d128_sqrt_tte(D128 x)
+    D128 d128_exp_tte(D128 x)
+    D128 d128_exp10_tte(D128 x)
+    D128 d128_ln_tte(D128 x)
+    D128 d128_log10_tte(D128 x)
+    D128 d128_pow_tte(D128 x, D128 y)
+    D128 d128_pown_tte(D128 x, int n)
+    D128 d128_rootn_tte(D128 x, int n)
+    D128 d128_compound_tte(D128 x, int n)
+
+    D128 d128_exp_ctx(D128 x, Context *ctx)
+    D128 d128_exp10_ctx(D128 x, Context *ctx)
+    D128 d128_ln_ctx(D128 x, Context *ctx)
+    D128 d128_log10_ctx(D128 x, Context *ctx)
+    D128 d128_pow_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_pown_ctx(D128 x, int n, Context *ctx)
+    D128 d128_rootn_ctx(D128 x, int n, Context *ctx)
+    D128 d128_compound_ctx(D128 x, int n, Context *ctx)
+
     # --- Sign manipulation (bit-level, never signals; static inline) ----------
     D128 d128_negate(D128 x)
     D128 d128_abs(D128 x)

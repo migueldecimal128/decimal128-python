@@ -48,6 +48,10 @@ from _cdecl cimport (
     d128_toInt64TiesToEvenSignalInexact, d128_toInt64TiesToAwaySignalInexact,
     d128_toInt64TowardZeroSignalInexact, d128_toInt64TowardPositiveSignalInexact,
     d128_toInt64TowardNegativeSignalInexact,
+    d128_sqrt_tte, d128_exp_tte, d128_exp10_tte, d128_ln_tte, d128_log10_tte,
+    d128_pow_tte, d128_pown_tte, d128_rootn_tte, d128_compound_tte,
+    d128_exp_ctx, d128_exp10_ctx, d128_ln_ctx, d128_log10_ctx,
+    d128_pow_ctx, d128_pown_ctx, d128_rootn_ctx, d128_compound_ctx,
     d128_negate, d128_abs,
     d128_isNAN, d128_isSNAN, d128_isFinite, d128_isINF, d128_isZER,
     d128_isNegative, d128_isNormal, d128_isSubnormal, d128_isCanonical,
@@ -358,6 +362,48 @@ cdef class Decimal128:
     def strip_trailing_zeros(self):
         return Decimal128._wrap(d128_stripTrailingZeros(self._v, 34))
 
+    # --- Elementary functions (Section 9.2; bare ties-to-even) ---------------
+
+    def sqrt(self):
+        return Decimal128._wrap(d128_sqrt_tte(self._v))
+
+    def exp(self):
+        return Decimal128._wrap(d128_exp_tte(self._v))
+
+    def exp10(self):
+        return Decimal128._wrap(d128_exp10_tte(self._v))
+
+    def ln(self):
+        return Decimal128._wrap(d128_ln_tte(self._v))
+
+    def log10(self):
+        return Decimal128._wrap(d128_log10_tte(self._v))
+
+    def pow(self, other):
+        """x ** y (decimal power)."""
+        return Decimal128._wrap(d128_pow_tte(self._v, _vof(other)))
+
+    def pown(self, n):
+        """x ** n for integer n."""
+        return Decimal128._wrap(d128_pown_tte(self._v, <int>n))
+
+    def rootn(self, n):
+        """The integer n-th root, x ** (1/n)."""
+        return Decimal128._wrap(d128_rootn_tte(self._v, <int>n))
+
+    def compound(self, n):
+        """(1 + x) ** n for integer n (x >= -1)."""
+        return Decimal128._wrap(d128_compound_tte(self._v, <int>n))
+
+    def __pow__(self, other, modulo):
+        if modulo is not None:
+            return NotImplemented  # 3-argument pow() is unsupported
+        if isinstance(other, Decimal128):
+            return Decimal128._wrap(d128_pow_tte(self._v, (<Decimal128>other)._v))
+        if isinstance(other, int):
+            return Decimal128._wrap(d128_pown_tte(self._v, <int>other))
+        return NotImplemented
+
     # --- min / max family (static; bare, NaN handling per IEEE) --------------
 
     @staticmethod
@@ -550,26 +596,32 @@ cdef class DecimalContext:
         )
 
     # --- Trap helper ---------------------------------------------------------
+    #
+    # Each operation runs against a FRESH temporary Flags sink so we capture
+    # exactly the signals THIS op raised (independent of flags already set from
+    # prior ops); _emit then accumulates them into the context's persistent sink
+    # and raises if any is trapped -- matching `decimal`'s per-operation traps.
 
-    cdef _trap(self, int64_t before):
-        cdef int64_t trapped = (self._flags.bits & ~before) & self._traps
+    cdef _emit(self, int64_t raised):
+        self._flags.bits |= raised
+        cdef int64_t trapped = raised & self._traps
         if trapped != 0:
             _raise_traps(trapped)
 
     cdef Decimal128 _binop(self, binop_ctx_t fn, object a, object b):
         cdef D128 av = _vof(a), bv = _vof(b)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef D128 r = fn(av, bv, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return Decimal128._wrap(r)
 
     cdef Decimal128 _unop(self, unop_ctx_t fn, object a):
         cdef D128 av = _vof(a)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef D128 r = fn(av, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return Decimal128._wrap(r)
 
     # --- Parsing -------------------------------------------------------------
@@ -583,11 +635,11 @@ cdef class DecimalContext:
             )
         cdef bytes b = s.encode("ascii")
         cdef D128 out
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         if not d128_parse_ctx(b, &c, &out):
             out = D128_QNAN0
-        self._trap(before)
+        self._emit(tmp.bits)
         return Decimal128._wrap(out)
 
     # --- Arithmetic: receiver methods (the `_ctx` rung) ----------------------
@@ -619,10 +671,10 @@ cdef class DecimalContext:
     def fma(self, a, b, c_operand):
         """Fused multiply-add: a*b + c_operand, single rounding (Section 11.3)."""
         cdef D128 av = _vof(a), bv = _vof(b), cv = _vof(c_operand)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef D128 r = d128_fma_ctx(av, bv, cv, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return Decimal128._wrap(r)
 
     # --- Selection: min/max family (the `_ctx` rung) -------------------------
@@ -661,52 +713,52 @@ cdef class DecimalContext:
 
     def scaleb(self, a, n):
         cdef D128 av = _vof(a)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef D128 r = d128_scaleB(av, <int>n, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return Decimal128._wrap(r)
 
     def strip_trailing_zeros(self, a):
         cdef D128 av = _vof(a)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef D128 r = d128_stripTrailingZeros_ctx(av, 34, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return Decimal128._wrap(r)
 
     def round_to_integral(self, a):
         cdef D128 av = _vof(a)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef D128 r = _rti_ctx_dispatch(self._round, av, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return Decimal128._wrap(r)
 
     def quantum_exponent(self, a):
         cdef D128 av = _vof(a)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef int64_t r = d128_quantumInt(av, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return r
 
     # --- Comparison (the flag-raising forms) ---------------------------------
 
     def compare(self, a, b):
         cdef D128 av = _vof(a), bv = _vof(b)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef int r = d128_compare_ctx(av, bv, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return DecimalComparison(r)
 
     def compare_signaling(self, a, b):
         cdef D128 av = _vof(a), bv = _vof(b)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef int r = d128_compareSignaling_ctx(av, bv, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return DecimalComparison(r)
 
     # --- Integer conversion (Section 4.8 / 11.2.2) ---------------------------
@@ -714,20 +766,62 @@ cdef class DecimalContext:
     def convert_to_integer(self, a):
         """Directed conversion to int using ctx.rounding; flags accumulate."""
         cdef D128 av = _vof(a)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef int64_t r = _toint_dispatch(self._round, av, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return r
 
     def convert_to_integer_signaling_inexact(self, a):
         """As convert_to_integer, but also signals inexact on a discarded fraction."""
         cdef D128 av = _vof(a)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
         cdef int64_t r = _toint_signal_dispatch(self._round, av, &c)
-        self._trap(before)
+        self._emit(tmp.bits)
         return r
+
+    # --- Elementary functions (Section 9.2; the `_ctx` rung) -----------------
+    # square_root lives above with the core arithmetic; the rest follow here.
+
+    def exp(self, a):
+        return self._unop(d128_exp_ctx, a)
+
+    def exp10(self, a):
+        return self._unop(d128_exp10_ctx, a)
+
+    def ln(self, a):
+        return self._unop(d128_ln_ctx, a)
+
+    def log10(self, a):
+        return self._unop(d128_log10_ctx, a)
+
+    def pow(self, a, b):
+        return self._binop(d128_pow_ctx, a, b)
+
+    def pown(self, a, n):
+        cdef D128 av = _vof(a)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
+        cdef D128 r = d128_pown_ctx(av, <int>n, &c)
+        self._emit(tmp.bits)
+        return Decimal128._wrap(r)
+
+    def rootn(self, a, n):
+        cdef D128 av = _vof(a)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
+        cdef D128 r = d128_rootn_ctx(av, <int>n, &c)
+        self._emit(tmp.bits)
+        return Decimal128._wrap(r)
+
+    def compound(self, a, n):
+        cdef D128 av = _vof(a)
+        cdef Flags tmp = flags_make()
+        cdef Context c = context_make(self._round, &tmp)
+        cdef D128 r = d128_compound_ctx(av, <int>n, &c)
+        self._emit(tmp.bits)
+        return Decimal128._wrap(r)
 
 
 # ===========================================================================
