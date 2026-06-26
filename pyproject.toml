@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=64", "wheel", "Cython>=3.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "decimal128"
+version = "0.0.0"
+description = "A first-class, immutable Decimal128 type wrapping the decimal128-c core"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Miguel", email = "miguel@decimal128.com" }]
+keywords = ["decimal", "decimal128", "ieee754", "fixed-point", "arbitrary-precision"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: C",
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.urls]
+Homepage = "https://decimal128.com"
+
+[tool.setuptools.packages.find]
+where = ["src"]
