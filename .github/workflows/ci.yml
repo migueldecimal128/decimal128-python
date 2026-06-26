@@ -27,12 +27,15 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
 
+      # Don't let checkout manage submodules: it unconditionally rewrites the SSH
+      # submodule URL to a GITHUB_TOKEN-authed HTTPS URL, which can't see the
+      # private decimal128-c repo. Clone it ourselves over SSH (deploy key) below.
       - uses: actions/checkout@v4
         with:
-          submodules: recursive       # the decimal128-c engine + Rosetta corpora
-          persist-credentials: false  # don't rewrite the SSH submodule URL to a
-                                      # token-authed HTTPS URL — clone decimal128-c
-                                      # over SSH with the deploy key set up above
+          submodules: false
+
+      - name: Fetch decimal128-c submodule over SSH
+        run: git submodule update --init --recursive
 
       - uses: actions/setup-python@v5
         with:

@@ -24,9 +24,10 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
-          persist-credentials: false  # clone the private decimal128-c submodule
-                                      # over SSH with the deploy key (no token rewrite)
+          submodules: false   # checkout rewrites SSH submodule URLs to token-authed
+                              # HTTPS; fetch the private decimal128-c over SSH below
+      - name: Fetch decimal128-c submodule over SSH
+        run: git submodule update --init --recursive
 
       # aarch64 Linux wheels are built under emulation.
       - name: Set up QEMU
@@ -58,8 +59,9 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          submodules: recursive       # vendored C sources must be present to bundle
-          persist-credentials: false  # clone decimal128-c over SSH (deploy key)
+          submodules: false   # vendored C sources fetched over SSH below
+      - name: Fetch decimal128-c submodule over SSH
+        run: git submodule update --init --recursive
 
       - uses: actions/setup-python@v5
         with:
