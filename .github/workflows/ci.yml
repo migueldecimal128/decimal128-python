@@ -16,6 +16,17 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         python-version: ["3.9", "3.12", "3.13"]
     steps:
+      # The decimal128-c engine is a private cross-repo submodule; the default
+      # GITHUB_TOKEN only covers this repo, so authorize the SSH clone with a
+      # read-only deploy key (registered on decimal128-c).
+      - name: Authorize private submodule (decimal128-c)
+        shell: bash
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DECIMAL128_C_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+
       - uses: actions/checkout@v4
         with:
           submodules: recursive   # the decimal128-c engine + Rosetta corpora
