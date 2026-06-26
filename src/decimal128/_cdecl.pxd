@@ -43,6 +43,7 @@ cdef extern from "decimal128.h":
     # --- Parsing -------------------------------------------------------------
     bint d128_parse(const char *s, D128 *out)
     bint d128_parse_ctx(const char *s, Context *ctx, D128 *out)
+    D128 d128_parseOrNaN(const char *s)
 
     # --- Arithmetic: bare ties-to-even (the bare operators) ------------------
     D128 d128_add_tte(D128 x, D128 y)
@@ -80,6 +81,15 @@ cdef extern from "decimal128.h":
     int d128_compare_ctx(D128 x, D128 y, Context *ctx)
     int d128_compareSignaling_ctx(D128 x, D128 y, Context *ctx)
 
+    # --- Total order (IEEE 754 Section 5.10; never signals) ------------------
+    bint d128_isTotallyOrdered(D128 x, D128 other)
+    bint d128_isTotallyOrderedMag(D128 x, D128 other)
+    int compareTotalOrder(D128 x, D128 y)      # memcmp-style: neg / 0 / pos
+    int compareTotalOrderMag(D128 x, D128 y)
+
+    # --- copySign (bit-level: magnitude of x, sign of signDonor) -------------
+    D128 d128_copySign(D128 x, D128 signDonor)
+
     # --- Selection: min/max family (8 quiet + 8 ctx) -------------------------
     D128 d128_minimum(D128 x, D128 y)
     D128 d128_maximum(D128 x, D128 y)
@@ -110,6 +120,7 @@ cdef extern from "decimal128.h":
     D128 d128_roundToIntegralTowardZero_ctx(D128 x, Context *ctx)
     D128 d128_roundToIntegralTowardPositive_ctx(D128 x, Context *ctx)
     D128 d128_roundToIntegralTowardNegative_ctx(D128 x, Context *ctx)
+    D128 d128_roundToIntegralSignalInexact(D128 x, Context *ctx)
 
     # --- logB / scaleB / quantize / quantum ----------------------------------
     D128 d128_logB(D128 x, Context *ctxnull)

@@ -22,7 +22,7 @@ from _cdecl cimport (
     D128, D128_QNAN0, U128, Round, Flags, Context,
     d128_toBID, d128_fromBID, d128_toDPD, d128_fromDPD,
     flags_make, context_make,
-    d128_parse, d128_parse_ctx,
+    d128_parse, d128_parse_ctx, d128_parseOrNaN,
     d128_add_tte, d128_subtract_tte, d128_multiply_tte, d128_divide_tte,
     d128_add_rnd, d128_subtract_rnd, d128_multiply_rnd, d128_divide_rnd,
     d128_add_ctx, d128_subtract_ctx, d128_multiply_ctx, d128_divide_ctx,
@@ -31,6 +31,8 @@ from _cdecl cimport (
     d128_isEqual, d128_isNotEqual, d128_isLess, d128_isLessEqual,
     d128_isGreater, d128_isGreaterEqual,
     d128_compare, d128_compare_ctx, d128_compareSignaling_ctx,
+    d128_isTotallyOrdered, d128_isTotallyOrderedMag,
+    compareTotalOrder, compareTotalOrderMag, d128_copySign,
     d128_minimum, d128_maximum, d128_minimumNumber, d128_maximumNumber,
     d128_minimumMagnitude, d128_maximumMagnitude,
     d128_minimumMagnitudeNumber, d128_maximumMagnitudeNumber,
@@ -39,9 +41,7 @@ from _cdecl cimport (
     d128_minimumMagnitudeNumber_ctx, d128_maximumMagnitudeNumber_ctx,
     d128_nextUp, d128_nextDown,
     d128_roundedToIntegral, d128_roundedToIntegralRnd,
-    d128_roundToIntegralTiesToEven_ctx, d128_roundToIntegralTiesToAway_ctx,
-    d128_roundToIntegralTowardZero_ctx, d128_roundToIntegralTowardPositive_ctx,
-    d128_roundToIntegralTowardNegative_ctx,
+    d128_roundToIntegralSignalInexact,
     d128_logB, d128_scaleB, d128_isSameQuantum, d128_quantumInt, d128_quantize,
     d128_stripTrailingZeros, d128_stripTrailingZeros_ctx,
     d128_toInt64TiesToEven, d128_toInt64TiesToAway, d128_toInt64TowardZero,
@@ -191,6 +191,16 @@ cdef inline D128 _vof(object x) except *:
     return (<Decimal128>x)._v
 
 
+cdef inline int _signum_to_cmp(int n):
+    # memcmp-style signum -> CMP754 code (ASCENDING / EQUAL / DESCENDING).
+    if n < 0:
+        return 0
+    elif n == 0:
+        return 1
+    else:
+        return 2
+
+
 # --- 128-bit interchange bit-pattern <-> Python int -------------------------
 
 cdef object _u128_to_int(U128 u):
@@ -251,6 +261,27 @@ cdef class Decimal128:
         d._v = v
         return d
 
+    # --- Context-free parse entry points (Section 4.5) -----------------------
+
+    @staticmethod
+    def parse(s):
+        """Context-free parse: a Decimal128, or None if `s` is malformed."""
+        if not isinstance(s, str):
+            raise TypeError("parse() argument must be str, not %s" % type(s).__name__)
+        cdef D128 out
+        cdef bytes b = s.encode("ascii")
+        if not d128_parse(b, &out):
+            return None
+        return Decimal128._wrap(out)
+
+    @staticmethod
+    def parse_or_nan(s):
+        """Context-free parse: a Decimal128, or a quiet NaN if `s` is malformed (no flags)."""
+        if not isinstance(s, str):
+            raise TypeError("parse_or_nan() argument must be str, not %s" % type(s).__name__)
+        cdef bytes b = s.encode("ascii")
+        return Decimal128._wrap(d128_parseOrNaN(b))
+
     # --- Arithmetic: bare operators -> the `_tte` rung -----------------------
 
     def __add__(self, other):
@@ -307,6 +338,23 @@ cdef class Decimal128:
     def compare(self, other):
         """Three-way compare (quiet; sNaN signals): a DecimalComparison."""
         return DecimalComparison(d128_compare(self._v, _vof(other)))
+
+    def total_ordering(self, other):
+        """IEEE 754 Section 5.10 total order as a DecimalComparison (never UNORDERED)."""
+        return DecimalComparison(_signum_to_cmp(compareTotalOrder(self._v, _vof(other))))
+
+    def total_magnitude_ordering(self, other):
+        return DecimalComparison(_signum_to_cmp(compareTotalOrderMag(self._v, _vof(other))))
+
+    def is_totally_ordered_below_or_equal_to(self, other):
+        return bool(d128_isTotallyOrdered(self._v, _vof(other)))
+
+    def is_totally_ordered_by_magnitude_below_or_equal_to(self, other):
+        return bool(d128_isTotallyOrderedMag(self._v, _vof(other)))
+
+    def copy_sign(self, other):
+        """The magnitude of self with the sign of other (bit-level, never signals)."""
+        return Decimal128._wrap(d128_copySign(self._v, _vof(other)))
 
     # --- Classification (Section 4.9) ----------------------------------------
 
@@ -565,18 +613,6 @@ cdef int64_t _toint_signal_dispatch(int rnd, D128 x, Context *cnull):
     else:
         return d128_toInt64TiesToEvenSignalInexact(x, cnull)
 
-cdef D128 _rti_ctx_dispatch(int rnd, D128 x, Context *c):
-    if rnd == 1:
-        return d128_roundToIntegralTiesToAway_ctx(x, c)
-    elif rnd == 2:
-        return d128_roundToIntegralTowardZero_ctx(x, c)
-    elif rnd == 3:
-        return d128_roundToIntegralTowardPositive_ctx(x, c)
-    elif rnd == 4:
-        return d128_roundToIntegralTowardNegative_ctx(x, c)
-    else:
-        return d128_roundToIntegralTiesToEven_ctx(x, c)
-
 
 # ===========================================================================
 # The arithmetic context
@@ -771,10 +807,12 @@ cdef class DecimalContext:
         return Decimal128._wrap(r)
 
     def round_to_integral(self, a):
+        """Round to an integral value by ctx.rounding, signaling inexact on a
+        discarded fraction (the IEEE roundToIntegralExact form)."""
         cdef D128 av = _vof(a)
         cdef Flags tmp = flags_make()
         cdef Context c = context_make(self._round, &tmp)
-        cdef D128 r = _rti_ctx_dispatch(self._round, av, &c)
+        cdef D128 r = d128_roundToIntegralSignalInexact(av, &c)
         self._emit(tmp.bits)
         return Decimal128._wrap(r)
 

@@ -1,0 +1,525 @@
+"""Public-API Rosetta driver (WrapperLayer.md Section 7), ported from the Rust
+reference `wrapper.rs`. Drives the three corpora through the PUBLIC decimal128
+surface only; only dispatch + comparison differ from the engine harness.
+"""
+
+import os
+
+from decimal128 import (
+    Decimal128, DecimalContext, Rounding, DecimalComparison, DecimalStyle, DecimalFlags,
+)
+
+from . import dectest, fptest, intel
+from .case import DECTEST, FPTEST, INTEL
+from .skips import DECTEST_SKIPS, INTEL_SKIPS
+
+FAILURE_CAP = 30
+
+_NO_TRAPS = DecimalFlags(0)
+_LETTER_BIT = {"x": 16, "u": 8, "o": 4, "z": 2, "i": 1}
+
+_QUIET_PREDICATES = frozenset([
+    "isequal", "isnotequal", "isgreater", "isgreaterequal", "isgreaterunordered",
+    "isless", "islessequal", "islessunordered", "isnotgreater", "isnotless",
+    "isordered", "isunordered",
+])
+_SIGNALING_PREDICATES = frozenset([
+    "sig_greater", "sig_greater_equal", "sig_greater_unordered", "sig_less",
+    "sig_less_equal", "sig_less_unordered", "sig_not_greater", "sig_not_less",
+])
+_TO_INT64_DIRECTION = {
+    "to_int64_rnint": Rounding.TO_NEAREST_OR_EVEN, "to_int64_xrnint": Rounding.TO_NEAREST_OR_EVEN,
+    "to_int64_rninta": Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO,
+    "to_int64_xrninta": Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO,
+    "to_int64_ceil": Rounding.TOWARD_POSITIVE, "to_int64_xceil": Rounding.TOWARD_POSITIVE,
+    "to_int64_floor": Rounding.TOWARD_NEGATIVE, "to_int64_xfloor": Rounding.TOWARD_NEGATIVE,
+    "to_int64_int": Rounding.TOWARD_ZERO, "to_int64_xint": Rounding.TOWARD_ZERO,
+}
+_FORMAT_OPS = frozenset(["tosci", "toeng", "toexp", "toraw"])
+_MIN_MAX_NUMBER = frozenset(["max", "min", "maxmag", "minmag"])
+
+
+class Outcome:
+    def __init__(self):
+        self.passed = 0
+        self.failed = 0
+        self.skipped = 0
+        self.failures = []
+
+
+# --- operand decode (public construction only) ------------------------------
+
+def _strip_quotes(s):
+    if len(s) >= 2 and s[0] == "'" and s[-1] == "'":
+        return s[1:-1]
+    return s
+
+
+def _bid_hex_to_int(s):
+    if not (s.startswith("[") and s.endswith("]")):
+        return None
+    inner = s[1:-1]
+    try:
+        if "," in inner:
+            hi, lo = inner.split(",", 1)
+            return (int(hi, 16) << 64) | int(lo, 16)
+        return int(inner, 16)
+    except ValueError:
+        return None
+
+
+def _decode(s, pctx):
+    if s == "Q":
+        return Decimal128("NaN")
+    if s == "S":
+        return Decimal128("sNaN")
+    if s.startswith("#"):
+        try:
+            return Decimal128.from_dpd(int(s[1:], 16))
+        except ValueError:
+            return None
+    if s.startswith("["):
+        u = _bid_hex_to_int(s)
+        return Decimal128.from_bid(u) if u is not None else None
+    t = _strip_quotes(s)
+    if pctx is not None:
+        return pctx.parse_or_nan(t)
+    return Decimal128.parse_or_nan(t)
+
+
+def _op_at(case, i):
+    return case.operands[i] if i < len(case.operands) else ""
+
+
+# --- dispatch ---------------------------------------------------------------
+
+def _predicate_bool(c, op):
+    A, E, D, U = (DecimalComparison.ASCENDING, DecimalComparison.EQUAL,
+                  DecimalComparison.DESCENDING, DecimalComparison.UNORDERED)
+    if op == "isequal":
+        return c == E
+    if op == "isnotequal":
+        return c != E
+    if op in ("isless", "sig_less"):
+        return c == A
+    if op in ("islessequal", "sig_less_equal"):
+        return c in (A, E)
+    if op in ("isgreater", "sig_greater"):
+        return c == D
+    if op in ("isgreaterequal", "sig_greater_equal"):
+        return c in (D, E)
+    if op in ("isnotgreater", "sig_not_greater"):
+        return c != D
+    if op in ("isnotless", "sig_not_less"):
+        return c != A
+    if op == "isordered":
+        return c != U
+    if op == "isunordered":
+        return c == U
+    if op in ("islessunordered", "sig_less_unordered"):
+        return c in (A, U)
+    if op in ("isgreaterunordered", "sig_greater_unordered"):
+        return c in (D, U)
+    return False
+
+
+def _plan(case, ctx):
+    """Return a Plan tuple: ('dec', v, style, chk) | ('bool', v, chk) |
+    ('cmp', v, chk) | ('int', v, chk) | ('skip',)."""
+    pc = ctx if case.source == DECTEST else None
+    op = case.operation
+
+    def dec0(i):
+        return _decode(_op_at(case, i), pc)
+
+    def un(check_flags, style, body):
+        x = dec0(0)
+        return ("skip",) if x is None else ("dec", body(x), style, check_flags)
+
+    def binop(check_flags, body):
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        return ("dec", body(x, y), DecimalStyle.AUTOMATIC, check_flags)
+
+    def pred(body):
+        x = dec0(0)
+        return ("skip",) if x is None else ("bool", body(x), False)
+
+    def cmp(check_flags, body):
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        return ("cmp", body(x, y), check_flags)
+
+    def int_op(body):
+        x = dec0(0)
+        return ("skip",) if x is None else ("int", body(x), True)
+
+    if op in _QUIET_PREDICATES or op in _SIGNALING_PREDICATES:
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        c = (ctx.compare_signaling(x, y) if op in _SIGNALING_PREDICATES
+             else ctx.compare(x, y))
+        return ("bool", _predicate_bool(c, op), True)
+
+    A = DecimalStyle.AUTOMATIC
+    if op == "add":
+        return binop(True, ctx.add)
+    if op == "subtract":
+        return binop(True, ctx.subtract)
+    if op == "multiply":
+        return binop(True, ctx.multiply)
+    if op == "divide":
+        return binop(True, ctx.divide)
+    if op == "fma":
+        a, b, c = dec0(0), dec0(1), dec0(2)
+        if a is None or b is None or c is None:
+            return ("skip",)
+        return ("dec", ctx.fma(a, b, c), A, True)
+    if op == "sqrt":
+        return un(True, A, ctx.square_root)
+    if op == "exp":
+        return un(True, A, ctx.exp)
+    if op == "exp10":
+        return un(True, A, ctx.exp10)
+    if op == "ln":
+        return un(True, A, ctx.ln)
+    if op == "log10":
+        return un(True, A, ctx.log10)
+    if op == "tointegralx":
+        return un(True, A, ctx.round_to_integral)
+    if op == "round_integral_nearest_even":
+        return un(False, A, Rounding.TO_NEAREST_OR_EVEN.round_to_integral)
+    if op == "round_integral_nearest_away":
+        return un(False, A, Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO.round_to_integral)
+    if op == "round_integral_zero":
+        return un(False, A, Rounding.TOWARD_ZERO.round_to_integral)
+    if op == "round_integral_positive":
+        return un(False, A, Rounding.TOWARD_POSITIVE.round_to_integral)
+    if op == "round_integral_negative":
+        return un(False, A, Rounding.TOWARD_NEGATIVE.round_to_integral)
+    if op == "remaindernear":
+        return binop(True, ctx.remainder_near)
+    if op == "remainder":
+        return binop(True, ctx.remainder)
+    if op == "divideint":
+        return binop(True, ctx.integer_divide)
+    if op == "max":
+        return binop(True, ctx.maximum_number)
+    if op == "min":
+        return binop(True, ctx.minimum_number)
+    if op == "maxmag":
+        return binop(True, ctx.maximum_magnitude_number)
+    if op == "minmag":
+        return binop(True, ctx.minimum_magnitude_number)
+    if op == "reduce":
+        return un(False, A, lambda x: x.strip_trailing_zeros())
+    if op == "logb":
+        return un(True, A, ctx.logb)
+    if op in ("abs", "copyabs"):
+        return un(False, A, lambda x: abs(x))
+    if op in ("minus", "copynegate"):
+        return un(False, A, lambda x: -x)
+    if op in ("copy", "apply"):
+        return un(False, A, lambda x: x)
+    if op == "nextplus":
+        return un(False, A, lambda x: x.next_up())
+    if op == "nextminus":
+        return un(False, A, lambda x: x.next_down())
+    if op == "copysign":
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        return ("dec", x.copy_sign(y), A, False)
+    if op == "quantize":
+        return binop(True, ctx.quantize)
+    if op == "samequantum":
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        return ("bool", x.same_quantum(y), False)
+    if op == "scaleb":
+        x = dec0(0)
+        try:
+            n = int(_strip_quotes(_op_at(case, 1)))
+        except ValueError:
+            return ("skip",)
+        if x is None:
+            return ("skip",)
+        return ("dec", ctx.scaleb(x, n), A, True)
+    if op == "ieeeclass":
+        x = dec0(0)
+        return ("skip",) if x is None else ("int", int(x.ieee_class), False)
+    if op == "quantexp":
+        x = dec0(0)
+        return ("skip",) if x is None else ("int", ctx.quantum_exponent(x), True)
+    if op in ("to_int64_rnint", "to_int64_rninta", "to_int64_ceil",
+              "to_int64_floor", "to_int64_int"):
+        return int_op(ctx.convert_to_integer)
+    if op in ("to_int64_xrnint", "to_int64_xrninta", "to_int64_xceil",
+              "to_int64_xfloor", "to_int64_xint"):
+        return int_op(ctx.convert_to_integer_signaling_inexact)
+    if op == "isfinite":
+        return pred(lambda x: x.is_finite)
+    if op == "isinf":
+        return pred(lambda x: x.is_infinite)
+    if op == "isnan":
+        return pred(lambda x: x.is_nan)
+    if op == "isqnan":
+        return pred(lambda x: x.is_nan and not x.is_signaling_nan)
+    if op == "issignaling":
+        return pred(lambda x: x.is_signaling_nan)
+    if op == "isnormal":
+        return pred(lambda x: x.is_normal)
+    if op == "issubnormal":
+        return pred(lambda x: x.is_subnormal)
+    if op == "iszero":
+        return pred(lambda x: x.is_zero)
+    if op == "issigned":
+        return pred(lambda x: x.is_negative)
+    if op == "totalorder":
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        return ("bool", x.is_totally_ordered_below_or_equal_to(y), False)
+    if op == "totalordermag":
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        return ("bool", x.is_totally_ordered_by_magnitude_below_or_equal_to(y), False)
+    if op == "compare":
+        return cmp(True, ctx.compare)
+    if op == "comparesig":
+        return cmp(True, ctx.compare_signaling)
+    if op == "comparetotal":
+        return cmp(False, lambda x, y: x.total_ordering(y))
+    if op == "comparetotmag":
+        return cmp(False, lambda x, y: x.total_magnitude_ordering(y))
+    if op == "tosci":
+        return un(True, DecimalStyle.AUTOMATIC, lambda x: x)
+    if op == "toeng":
+        return un(True, DecimalStyle.ENGINEERING, lambda x: x)
+    return ("skip",)
+
+
+# --- comparison -------------------------------------------------------------
+
+def _flags_from_letters(letters):
+    f = 0
+    for ch in letters:
+        f |= _LETTER_BIT.get(ch, 0)
+    return f
+
+
+def _flag_letters(intf):
+    s = []
+    if intf & 16:
+        s.append("x")
+    if intf & 8:
+        s.append("u")
+    if intf & 4:
+        s.append("o")
+    if intf & 2:
+        s.append("z")
+    if intf & 1:
+        s.append("i")
+    return "".join(s)
+
+
+def _flags_match(case, ctx):
+    expected = _flags_from_letters(case.expected_flags)
+    got = int(ctx.raised_flags)
+    if case.source == FPTEST:
+        u = int(DecimalFlags.UNDERFLOW)
+        expected &= ~u
+        got &= ~u
+    return got == expected
+
+
+def _fptest_to_coef_exp(s):
+    t = s.upper()
+    if t.startswith("+"):
+        t = t[1:]
+    e = t.find("E")
+    if e >= 0 and e + 1 < len(t) and t[e + 1] not in ("-", "+"):
+        t = t[:e + 1] + "+" + t[e + 1:]
+    return t
+
+
+def _finish(case, value_ok, check_flags, ctx, got_repr, out):
+    flags_ok = (not check_flags) or _flags_match(case, ctx)
+    if value_ok and flags_ok:
+        out.passed += 1
+    else:
+        out.failed += 1
+        if len(out.failures) < FAILURE_CAP:
+            out.failures.append(
+                "[%s] %s: %s\n  value got %s want %s ok=%s\n  flags got '%s' want '%s' ok=%s"
+                % (case.source, case.operation, case.text, got_repr, case.result,
+                   value_ok, _flag_letters(int(ctx.raised_flags)),
+                   case.expected_flags, flags_ok)
+            )
+
+
+def _compare_dec(case, actual, style, ctx, check_flags, out):
+    if case.source == FPTEST:
+        _compare_fptest(case, actual, ctx, check_flags, out)
+        return
+    expected = _strip_quotes(case.result)
+    CE = DecimalStyle.COEFFICIENT_EXPONENT
+    if expected.startswith("#") or expected.startswith("["):
+        want = _decode(expected, None)
+        if want is None:
+            out.skipped += 1
+            return
+        if actual.bid_bit_pattern == want.bid_bit_pattern:
+            value_ok = True
+        elif case.source == INTEL and (actual.is_nan or want.is_nan):
+            out.skipped += 1  # Intel NaN-payload convention (D128-level reconcile)
+            return
+        elif case.source == INTEL and case.operation in _MIN_MAX_NUMBER and actual == want:
+            out.skipped += 1  # Intel min/max equal-value cohort convention
+            return
+        else:
+            value_ok = False
+    elif expected == "Q":
+        value_ok = actual.is_nan and not actual.is_signaling_nan
+    elif expected == "S":
+        value_ok = actual.is_signaling_nan
+    elif actual.to_string(style) == expected:
+        value_ok = True
+    elif case.operation in _FORMAT_OPS:
+        value_ok = False  # for a format op the rendered text IS under test
+    else:
+        parsed = Decimal128.parse(expected)
+        if parsed is not None:
+            value_ok = parsed.to_string(CE) == actual.to_string(CE)
+        else:
+            value_ok = False
+    _finish(case, value_ok, check_flags, ctx, actual.to_string(style), out)
+
+
+def _compare_fptest(case, actual, ctx, check_flags, out):
+    exp = _strip_quotes(case.result)
+    if exp == "#":
+        out.skipped += 1  # don't-care
+        return
+    if case.traps:
+        out.skipped += 1  # trap-enabled (1985 trap-wrap)
+        return
+    CE = DecimalStyle.COEFFICIENT_EXPONENT
+    if exp.startswith("Q"):
+        value_ok = actual.is_nan and not actual.is_signaling_nan
+    elif exp.startswith("S"):
+        value_ok = actual.is_signaling_nan
+    elif exp == "+inf":
+        value_ok = actual.is_infinite and not actual.is_negative
+    elif exp == "-inf":
+        value_ok = actual.is_infinite and actual.is_negative
+    else:
+        value_ok = _fptest_to_coef_exp(exp) == actual.to_string(CE)
+    _finish(case, value_ok, check_flags, ctx, actual.to_string(CE), out)
+
+
+def _compare_cmp(case, actual, ctx, check_flags, out):
+    exp = _strip_quotes(case.result)
+    if exp == "-1":
+        want = DecimalComparison.ASCENDING
+    elif exp == "0":
+        want = DecimalComparison.EQUAL
+    elif exp == "1":
+        want = DecimalComparison.DESCENDING
+    elif "NAN" in exp.upper() or exp.startswith("Q"):
+        want = DecimalComparison.UNORDERED
+    elif exp.startswith("#"):
+        try:
+            p = int(exp[1:], 16)
+        except ValueError:
+            out.skipped += 1
+            return
+        if Decimal128.from_dpd(p).is_nan:
+            want = DecimalComparison.UNORDERED
+        else:
+            out.skipped += 1
+            return
+    else:
+        out.skipped += 1
+        return
+    _finish(case, actual == want, check_flags, ctx, str(actual), out)
+
+
+def _compare_int(case, actual, ctx, check_flags, out):
+    exp = _strip_quotes(case.result)
+    try:
+        want = int(exp)
+    except ValueError:
+        out.skipped += 1
+        return
+    # Invalid conversion returns an unspecified sentinel; only the flag matters.
+    value_ok = ("i" in case.expected_flags) or (actual == want)
+    _finish(case, value_ok, check_flags, ctx, str(actual), out)
+
+
+def _compare_bool(case, actual, ctx, check_flags, out):
+    exp = _strip_quotes(case.result)
+    if exp == "1":
+        want = True
+    elif exp == "0":
+        want = False
+    else:
+        out.skipped += 1
+        return
+    _finish(case, actual == want, check_flags, ctx, str(actual), out)
+
+
+# --- evaluate / run ---------------------------------------------------------
+
+def _evaluate(case, out):
+    if case.source == DECTEST and case.text.strip() in DECTEST_SKIPS:
+        out.skipped += 1
+        return
+    if case.source == INTEL and case.text.strip() in INTEL_SKIPS:
+        out.skipped += 1
+        return
+
+    ctx = DecimalContext(rounding=case.rounding, traps=_NO_TRAPS)
+    direction = _TO_INT64_DIRECTION.get(case.operation)
+    if direction is not None:
+        ctx.rounding = direction
+
+    plan = _plan(case, ctx)
+    kind = plan[0]
+    if kind == "skip":
+        out.skipped += 1
+    elif kind == "dec":
+        _compare_dec(case, plan[1], plan[2], ctx, plan[3], out)
+    elif kind == "bool":
+        _compare_bool(case, plan[1], ctx, plan[2], out)
+    elif kind == "cmp":
+        _compare_cmp(case, plan[1], ctx, plan[2], out)
+    elif kind == "int":
+        _compare_int(case, plan[1], ctx, plan[2], out)
+
+
+def run_all_wrapper(resources_root):
+    out = Outcome()
+    dectest_dir = os.path.join(resources_root, "dectest")
+    for name in dectest.CORPUS_FILES:
+        with open(os.path.join(dectest_dir, name), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for case in dectest.parse(text):
+            _evaluate(case, out)
+    fptest_dir = os.path.join(resources_root, "fptest")
+    for name in fptest.CORPUS_FILES:
+        with open(os.path.join(fptest_dir, name), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for case in fptest.parse(text):
+            _evaluate(case, out)
+    intel_path = os.path.join(resources_root, "intel", intel.CORPUS_FILE)
+    with open(intel_path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    for case in intel.parse(text):
+        _evaluate(case, out)
+    return out
