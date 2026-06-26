@@ -29,7 +29,10 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          submodules: recursive   # the decimal128-c engine + Rosetta corpora
+          submodules: recursive       # the decimal128-c engine + Rosetta corpora
+          persist-credentials: false  # don't rewrite the SSH submodule URL to a
+                                      # token-authed HTTPS URL — clone decimal128-c
+                                      # over SSH with the deploy key set up above
 
       - uses: actions/setup-python@v5
         with:
