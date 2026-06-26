@@ -15,6 +15,7 @@ import enum
 import threading
 from contextlib import contextmanager
 
+cimport cython
 from cpython.object cimport Py_EQ, Py_NE, Py_LT, Py_LE, Py_GT, Py_GE
 from libc.stdint cimport int64_t, uint64_t
 from libc.stdlib cimport malloc, free
@@ -232,6 +233,8 @@ cdef U128 _u128_from_int(object value) except *:
 # The value type
 # ===========================================================================
 
+@cython.final
+@cython.freelist(1024)
 cdef class Decimal128:
     """An immutable IEEE 754 decimal128 value."""
 
@@ -242,11 +245,13 @@ cdef class Decimal128:
     # unhashable -- matching the Swift reference.
     __hash__ = None
 
-    def __cinit__(self, value=None):
+    # Parsing lives in __init__ (not __cinit__) so the _wrap fast path -- which
+    # uses __new__ and never calls __init__ -- pays zero initialization cost.
+    def __init__(self, value=None):
         cdef D128 out
         cdef bytes b
         if value is None:
-            return  # bare construction; also the path _wrap takes
+            return  # bare construction -> +0 (tp_alloc zero-inits _v)
         if isinstance(value, str):
             b = value.encode("ascii")
         elif isinstance(value, bool):
@@ -291,23 +296,25 @@ cdef class Decimal128:
 
     # --- Arithmetic: bare operators -> the `_tte` rung -----------------------
 
+    # @cython.final makes the type unsubclassable, so an exact-type check is both
+    # correct and faster than isinstance for the hot operator paths.
     def __add__(self, other):
-        if not isinstance(other, Decimal128):
+        if type(other) is not Decimal128:
             return NotImplemented
         return Decimal128._wrap(d128_add_tte(self._v, (<Decimal128>other)._v))
 
     def __sub__(self, other):
-        if not isinstance(other, Decimal128):
+        if type(other) is not Decimal128:
             return NotImplemented
         return Decimal128._wrap(d128_subtract_tte(self._v, (<Decimal128>other)._v))
 
     def __mul__(self, other):
-        if not isinstance(other, Decimal128):
+        if type(other) is not Decimal128:
             return NotImplemented
         return Decimal128._wrap(d128_multiply_tte(self._v, (<Decimal128>other)._v))
 
     def __truediv__(self, other):
-        if not isinstance(other, Decimal128):
+        if type(other) is not Decimal128:
             return NotImplemented
         return Decimal128._wrap(d128_divide_tte(self._v, (<Decimal128>other)._v))
 
@@ -325,7 +332,7 @@ cdef class Decimal128:
     # --- Comparison: IEEE quiet predicates (Section 4.2) ---------------------
 
     def __richcmp__(self, other, int op):
-        if not isinstance(other, Decimal128):
+        if type(other) is not Decimal128:
             return NotImplemented
         cdef D128 a = self._v
         cdef D128 b = (<Decimal128>other)._v
