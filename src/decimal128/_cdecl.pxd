@@ -1,10 +1,12 @@
 # _cdecl.pxd -- C declarations for the decimal128-c public umbrella header.
 #
 # Mirrors exactly the subset of `decimal128.h` the wrapper binds; grows per phase.
-# Phases 0-1: value struct, parse, the four `_tte` ops, quiet IEEE predicates,
-# bit-level negate/abs, format.
-# Phase 2: the Round/Flags/Context facade, the `_rnd` and `_ctx` arithmetic
-# rungs, fma/sqrt/integer-divide/remainder, ctx-parse, and the QNAN constant.
+# Phases 0-1: value struct, parse, `_tte` ops, quiet IEEE predicates, sign, format.
+# Phase 2: Round/Flags/Context facade, `_rnd`/`_ctx` arithmetic, fma/sqrt/
+#   integer-divide/remainder, ctx-parse, QNAN.
+# Phase 3: three-way compare, min/max family, next up/down, round-to-integral,
+#   logb/scaleb/quantize/quantum, strip-trailing-zeros, int conversion,
+#   classification, the format styles.
 
 from libc.stdint cimport int64_t
 
@@ -16,7 +18,6 @@ cdef extern from "decimal128.h":
         int64_t ubdLo64
         int64_t ubdHi64
 
-    # Canonical quiet-NaN constant (parse_or_nan failure result).
     const D128 D128_QNAN0
 
     # --- Rounding / flags / context facade -----------------------------------
@@ -35,10 +36,7 @@ cdef extern from "decimal128.h":
     Context context_make(Round rounding, Flags *flags)
 
     # --- Parsing -------------------------------------------------------------
-    # Parse an ASCII/NUL-terminated literal: true + *out on success, false on
-    # syntactic failure (quiet -- no context/flag sink).
     bint d128_parse(const char *s, D128 *out)
-    # Parse observing flags on ctx (signals invalidOperation on failure).
     bint d128_parse_ctx(const char *s, Context *ctx, D128 *out)
 
     # --- Arithmetic: bare ties-to-even (the bare operators) ------------------
@@ -72,13 +70,84 @@ cdef extern from "decimal128.h":
     bint d128_isGreater(D128 x, D128 y)
     bint d128_isGreaterEqual(D128 x, D128 y)
 
+    # --- Comparison: tri-state (CMP754_* codes) ------------------------------
+    int d128_compare(D128 x, D128 y)
+    int d128_compare_ctx(D128 x, D128 y, Context *ctx)
+    int d128_compareSignaling_ctx(D128 x, D128 y, Context *ctx)
+
+    # --- Selection: min/max family (8 quiet + 8 ctx) -------------------------
+    D128 d128_minimum(D128 x, D128 y)
+    D128 d128_maximum(D128 x, D128 y)
+    D128 d128_minimumNumber(D128 x, D128 y)
+    D128 d128_maximumNumber(D128 x, D128 y)
+    D128 d128_minimumMagnitude(D128 x, D128 y)
+    D128 d128_maximumMagnitude(D128 x, D128 y)
+    D128 d128_minimumMagnitudeNumber(D128 x, D128 y)
+    D128 d128_maximumMagnitudeNumber(D128 x, D128 y)
+    D128 d128_minimum_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_maximum_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_minimumNumber_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_maximumNumber_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_minimumMagnitude_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_maximumMagnitude_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_minimumMagnitudeNumber_ctx(D128 x, D128 y, Context *ctx)
+    D128 d128_maximumMagnitudeNumber_ctx(D128 x, D128 y, Context *ctx)
+
+    # --- nextUp / nextDown ---------------------------------------------------
+    D128 d128_nextUp(D128 x, Context *ctxnull)
+    D128 d128_nextDown(D128 x, Context *ctxnull)
+
+    # --- roundToIntegral -----------------------------------------------------
+    D128 d128_roundedToIntegral(D128 x)
+    D128 d128_roundedToIntegralRnd(D128 x, Round rounding)
+    D128 d128_roundToIntegralTiesToEven_ctx(D128 x, Context *ctx)
+    D128 d128_roundToIntegralTiesToAway_ctx(D128 x, Context *ctx)
+    D128 d128_roundToIntegralTowardZero_ctx(D128 x, Context *ctx)
+    D128 d128_roundToIntegralTowardPositive_ctx(D128 x, Context *ctx)
+    D128 d128_roundToIntegralTowardNegative_ctx(D128 x, Context *ctx)
+
+    # --- logB / scaleB / quantize / quantum ----------------------------------
+    D128 d128_logB(D128 x, Context *ctxnull)
+    D128 d128_scaleB(D128 x, int pow10Delta, Context *ctxnull)
+    bint d128_isSameQuantum(D128 x, D128 other)
+    int64_t d128_quantumInt(D128 x, Context *ctxnull)
+    D128 d128_quantize(D128 x, D128 y, Context *ctxnull)
+
+    # --- stripTrailingZeros --------------------------------------------------
+    D128 d128_stripTrailingZeros(D128 x, int maxToStrip)
+    D128 d128_stripTrailingZeros_ctx(D128 x, int maxToStrip, Context *ctx)
+
+    # --- convertToInteger64 (10 directed variants) ---------------------------
+    int64_t d128_toInt64TiesToEven(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TiesToAway(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TowardZero(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TowardPositive(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TowardNegative(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TiesToEvenSignalInexact(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TiesToAwaySignalInexact(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TowardZeroSignalInexact(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TowardPositiveSignalInexact(D128 x, Context *ctxnull)
+    int64_t d128_toInt64TowardNegativeSignalInexact(D128 x, Context *ctxnull)
+
     # --- Sign manipulation (bit-level, never signals; static inline) ----------
     D128 d128_negate(D128 x)
     D128 d128_abs(D128 x)
 
-    # --- Formatting ----------------------------------------------------------
-    # Render into `out` (>= 64 bytes, NUL-terminated); returns the string length.
-    int d128_format(D128 x, int formatStyle, char *out)
+    # --- Classification (static inline + extern) -----------------------------
+    bint d128_isNAN(D128 x)
+    bint d128_isSNAN(D128 x)
+    bint d128_isFinite(D128 x)
+    bint d128_isINF(D128 x)
+    bint d128_isZER(D128 x)
+    bint d128_isNegative(D128 x)
+    bint d128_isNormal(D128 x)
+    bint d128_isSubnormal(D128 x)
+    bint d128_isCanonical(D128 x)
+    int d128_ieeeClass(D128 x)
 
-    # Format-style selector codes (#defines in D128Print.h).
+    # --- Formatting ----------------------------------------------------------
+    int d128_format(D128 x, int formatStyle, char *out)
     int FORMAT_AUTO
+    int FORMAT_EXPONENTIAL
+    int FORMAT_ENGINEERING
+    int FORMAT_COEFFICIENT_QEXP

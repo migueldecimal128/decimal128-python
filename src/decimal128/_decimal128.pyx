@@ -3,16 +3,13 @@
 # _decimal128.pyx -- the Decimal128 wrapper over the decimal128-c core.
 #
 # Phase 1: the immutable value type `Decimal128` (embeds the 16-byte C `D128`
-#   inline) with construction, str/repr, bare `+ - * /` (ties-to-even), IEEE
-#   comparisons, and bit-level sign ops.
-#
-# Phase 2: the context/rounding surface (WrapperLayer.md Section 4.6 + Section 11
-#   modifier-as-receiver):
-#     * Rounding / DecimalFlags enums (rawValues mirror the core codes)
-#     * DecimalContext (thread-local get/set) carrying rounding + a Flags sink,
-#       with the arithmetic surface as RECEIVER methods (ctx.add(a, b), ...)
-#     * Rounding receiver methods for the ops with a `_rnd` core entry
-#     * parse_or_nan, and the trapping flag -> Python exception mapping
+#   inline): construction, str/repr, bare `+ - * /`, IEEE comparisons, sign ops.
+# Phase 2: the context/rounding surface (Section 11 modifier-as-receiver):
+#   Rounding / DecimalFlags, DecimalContext (thread-local), trapping exceptions.
+# Phase 3: the full required surface -- three-way compare + DecimalComparison,
+#   quantize, round_to_integral, scaleb/logb, min/max family, next_up/next_down,
+#   classification + IEEEClass + quantum, integer conversion, strip_trailing_zeros,
+#   to_string / __format__ + DecimalStyle.
 
 import enum
 import threading
@@ -22,43 +19,45 @@ from cpython.object cimport Py_EQ, Py_NE, Py_LT, Py_LE, Py_GT, Py_GE
 from libc.stdint cimport int64_t
 
 from _cdecl cimport (
-    D128,
-    D128_QNAN0,
-    Round,
-    Flags,
-    Context,
-    flags_make,
-    context_make,
-    d128_parse,
-    d128_parse_ctx,
-    d128_add_tte,
-    d128_subtract_tte,
-    d128_multiply_tte,
-    d128_divide_tte,
-    d128_add_rnd,
-    d128_subtract_rnd,
-    d128_multiply_rnd,
-    d128_divide_rnd,
-    d128_add_ctx,
-    d128_subtract_ctx,
-    d128_multiply_ctx,
-    d128_divide_ctx,
-    d128_fma_ctx,
-    d128_sqrt_ctx,
-    d128_divideInteger_ctx,
-    d128_remainderTrunc_ctx,
-    d128_remainderNear_ctx,
-    d128_isEqual,
-    d128_isNotEqual,
-    d128_isLess,
-    d128_isLessEqual,
-    d128_isGreater,
-    d128_isGreaterEqual,
-    d128_negate,
-    d128_abs,
-    d128_format,
-    FORMAT_AUTO,
+    D128, D128_QNAN0, Round, Flags, Context,
+    flags_make, context_make,
+    d128_parse, d128_parse_ctx,
+    d128_add_tte, d128_subtract_tte, d128_multiply_tte, d128_divide_tte,
+    d128_add_rnd, d128_subtract_rnd, d128_multiply_rnd, d128_divide_rnd,
+    d128_add_ctx, d128_subtract_ctx, d128_multiply_ctx, d128_divide_ctx,
+    d128_fma_ctx, d128_sqrt_ctx, d128_divideInteger_ctx,
+    d128_remainderTrunc_ctx, d128_remainderNear_ctx,
+    d128_isEqual, d128_isNotEqual, d128_isLess, d128_isLessEqual,
+    d128_isGreater, d128_isGreaterEqual,
+    d128_compare, d128_compare_ctx, d128_compareSignaling_ctx,
+    d128_minimum, d128_maximum, d128_minimumNumber, d128_maximumNumber,
+    d128_minimumMagnitude, d128_maximumMagnitude,
+    d128_minimumMagnitudeNumber, d128_maximumMagnitudeNumber,
+    d128_minimum_ctx, d128_maximum_ctx, d128_minimumNumber_ctx,
+    d128_maximumNumber_ctx, d128_minimumMagnitude_ctx, d128_maximumMagnitude_ctx,
+    d128_minimumMagnitudeNumber_ctx, d128_maximumMagnitudeNumber_ctx,
+    d128_nextUp, d128_nextDown,
+    d128_roundedToIntegral, d128_roundedToIntegralRnd,
+    d128_roundToIntegralTiesToEven_ctx, d128_roundToIntegralTiesToAway_ctx,
+    d128_roundToIntegralTowardZero_ctx, d128_roundToIntegralTowardPositive_ctx,
+    d128_roundToIntegralTowardNegative_ctx,
+    d128_logB, d128_scaleB, d128_isSameQuantum, d128_quantumInt, d128_quantize,
+    d128_stripTrailingZeros, d128_stripTrailingZeros_ctx,
+    d128_toInt64TiesToEven, d128_toInt64TiesToAway, d128_toInt64TowardZero,
+    d128_toInt64TowardPositive, d128_toInt64TowardNegative,
+    d128_toInt64TiesToEvenSignalInexact, d128_toInt64TiesToAwaySignalInexact,
+    d128_toInt64TowardZeroSignalInexact, d128_toInt64TowardPositiveSignalInexact,
+    d128_toInt64TowardNegativeSignalInexact,
+    d128_negate, d128_abs,
+    d128_isNAN, d128_isSNAN, d128_isFinite, d128_isINF, d128_isZER,
+    d128_isNegative, d128_isNormal, d128_isSubnormal, d128_isCanonical,
+    d128_ieeeClass,
+    d128_format, FORMAT_AUTO,
 )
+
+# Function-pointer shapes for the generic `_ctx` dispatch helpers below.
+ctypedef D128 (*binop_ctx_t)(D128, D128, Context *)
+ctypedef D128 (*unop_ctx_t)(D128, Context *)
 
 
 # ===========================================================================
@@ -73,8 +72,7 @@ class Rounding(enum.IntEnum):
     TOWARD_POSITIVE = 3
     TOWARD_NEGATIVE = 4
 
-    # Receiver-method arithmetic (the `_rnd` rung -- explicit rounding, no flags).
-    # Only the ops with a `_rnd` core entry appear here (Section 11.2.3).
+    # Receiver methods for the ops with a `_rnd` core entry (Section 11.2.3).
     def add(self, a, b):
         return _add_rnd(a, b, self.value)
 
@@ -87,6 +85,12 @@ class Rounding(enum.IntEnum):
     def divide(self, a, b):
         return _divide_rnd(a, b, self.value)
 
+    def round_to_integral(self, a):
+        return _rti_rnd(a, self.value)
+
+    def convert_to_integer(self, a):
+        return _toint_rnd(a, self.value)
+
 
 class DecimalFlags(enum.IntFlag):
     """The IEEE 754 exception flags, as a bitset over the core Flags word."""
@@ -97,9 +101,39 @@ class DecimalFlags(enum.IntFlag):
     INEXACT = 1 << 4
 
 
+class DecimalComparison(enum.IntEnum):
+    """A three-way comparison result (values match the core CMP754_* codes)."""
+    ASCENDING = 0    # x < y
+    EQUAL = 1
+    DESCENDING = 2   # x > y
+    UNORDERED = 3    # a NaN was involved
+
+
+class IEEEClass(enum.IntEnum):
+    """The ten IEEE 754-2019 Section 5.7.2 classes (values match CLASS_* codes)."""
+    SIGNALING_NAN = 0
+    QUIET_NAN = 1
+    NEGATIVE_INFINITY = 2
+    NEGATIVE_NORMAL = 3
+    NEGATIVE_SUBNORMAL = 4
+    NEGATIVE_ZERO = 5
+    POSITIVE_ZERO = 6
+    POSITIVE_SUBNORMAL = 7
+    POSITIVE_NORMAL = 8
+    POSITIVE_INFINITY = 9
+
+
+class DecimalStyle(enum.IntEnum):
+    """The four formatting styles (values match the core FORMAT_* codes)."""
+    AUTOMATIC = 0
+    EXPONENTIAL = 1
+    ENGINEERING = 2
+    COEFFICIENT_EXPONENT = 3
+
+
 # ===========================================================================
-# Exceptions (mirroring the stdlib `decimal` hierarchy; raised only at the
-# wrapper edge by trapping contexts -- the core itself never throws, Section 4 #4)
+# Exceptions (mirroring stdlib `decimal`; raised only at the wrapper edge by
+# trapping contexts -- the core itself never throws, Section 4 #4)
 # ===========================================================================
 
 class DecimalException(ArithmeticError):
@@ -144,10 +178,6 @@ cdef _raise_traps(int64_t trapped):
 cdef int64_t _DEFAULT_TRAPS = (1 << 0) | (1 << 1) | (1 << 2)
 
 
-# ===========================================================================
-# The value type
-# ===========================================================================
-
 cdef inline D128 _vof(object x) except *:
     if not isinstance(x, Decimal128):
         raise TypeError(
@@ -155,6 +185,10 @@ cdef inline D128 _vof(object x) except *:
         )
     return (<Decimal128>x)._v
 
+
+# ===========================================================================
+# The value type
+# ===========================================================================
 
 cdef class Decimal128:
     """An immutable IEEE 754 decimal128 value."""
@@ -170,16 +204,12 @@ cdef class Decimal128:
         cdef D128 out
         cdef bytes b
         if value is None:
-            # Bare construction; also the path _wrap takes before setting _v.
-            return
+            return  # bare construction; also the path _wrap takes
         if isinstance(value, str):
             b = value.encode("ascii")
         elif isinstance(value, bool):
-            # bool is an int subclass; normalize to "1"/"0" before the int path.
             b = b"1" if value else b"0"
         elif isinstance(value, int):
-            # Any machine/arbitrary integer, via its decimal spelling (exact for
-            # <= 34 significant digits; rounds ties-to-even beyond, like parse).
             b = ("%d" % value).encode("ascii")
         else:
             raise TypeError(
@@ -249,7 +279,138 @@ cdef class Decimal128:
         else:  # Py_GE
             return bool(d128_isGreaterEqual(a, b))
 
+    def compare(self, other):
+        """Three-way compare (quiet; sNaN signals): a DecimalComparison."""
+        return DecimalComparison(d128_compare(self._v, _vof(other)))
+
+    # --- Classification (Section 4.9) ----------------------------------------
+
+    @property
+    def is_nan(self):
+        return bool(d128_isNAN(self._v))
+
+    @property
+    def is_signaling_nan(self):
+        return bool(d128_isSNAN(self._v))
+
+    @property
+    def is_finite(self):
+        return bool(d128_isFinite(self._v))
+
+    @property
+    def is_infinite(self):
+        return bool(d128_isINF(self._v))
+
+    @property
+    def is_zero(self):
+        return bool(d128_isZER(self._v))
+
+    @property
+    def is_normal(self):
+        return bool(d128_isNormal(self._v))
+
+    @property
+    def is_subnormal(self):
+        return bool(d128_isSubnormal(self._v))
+
+    @property
+    def is_canonical(self):
+        return bool(d128_isCanonical(self._v))
+
+    @property
+    def is_negative(self):
+        return bool(d128_isNegative(self._v))
+
+    @property
+    def ieee_class(self):
+        return IEEEClass(d128_ieeeClass(self._v))
+
+    # --- Quantum (Section 4.9) -----------------------------------------------
+
+    def same_quantum(self, other):
+        return bool(d128_isSameQuantum(self._v, _vof(other)))
+
+    def quantum_exponent(self):
+        if not d128_isFinite(self._v):
+            raise ValueError("quantum_exponent is undefined for non-finite values")
+        return d128_quantumInt(self._v, NULL)
+
+    # --- Exponent / integral / quantize (bare, ties-to-even, quiet) ----------
+
+    def next_up(self):
+        return Decimal128._wrap(d128_nextUp(self._v, NULL))
+
+    def next_down(self):
+        return Decimal128._wrap(d128_nextDown(self._v, NULL))
+
+    def round_to_integral(self):
+        return Decimal128._wrap(d128_roundedToIntegral(self._v))
+
+    def quantize(self, other):
+        return Decimal128._wrap(d128_quantize(self._v, _vof(other), NULL))
+
+    def logb(self):
+        return Decimal128._wrap(d128_logB(self._v, NULL))
+
+    def scaleb(self, n):
+        return Decimal128._wrap(d128_scaleB(self._v, <int>n, NULL))
+
+    def strip_trailing_zeros(self):
+        return Decimal128._wrap(d128_stripTrailingZeros(self._v, 34))
+
+    # --- min / max family (static; bare, NaN handling per IEEE) --------------
+
+    @staticmethod
+    def minimum(a, b):
+        return Decimal128._wrap(d128_minimum(_vof(a), _vof(b)))
+
+    @staticmethod
+    def maximum(a, b):
+        return Decimal128._wrap(d128_maximum(_vof(a), _vof(b)))
+
+    @staticmethod
+    def minimum_number(a, b):
+        return Decimal128._wrap(d128_minimumNumber(_vof(a), _vof(b)))
+
+    @staticmethod
+    def maximum_number(a, b):
+        return Decimal128._wrap(d128_maximumNumber(_vof(a), _vof(b)))
+
+    @staticmethod
+    def minimum_magnitude(a, b):
+        return Decimal128._wrap(d128_minimumMagnitude(_vof(a), _vof(b)))
+
+    @staticmethod
+    def maximum_magnitude(a, b):
+        return Decimal128._wrap(d128_maximumMagnitude(_vof(a), _vof(b)))
+
+    @staticmethod
+    def minimum_magnitude_number(a, b):
+        return Decimal128._wrap(d128_minimumMagnitudeNumber(_vof(a), _vof(b)))
+
+    @staticmethod
+    def maximum_magnitude_number(a, b):
+        return Decimal128._wrap(d128_maximumMagnitudeNumber(_vof(a), _vof(b)))
+
+    # --- Integer conversion (Section 4.8) ------------------------------------
+
+    def __int__(self):
+        # Truncate toward zero (matching int(float)); NaN/Inf/out-of-range raise.
+        cdef Flags f = flags_make()
+        cdef Context c = context_make(2, &f)  # ROUND_TOWARD_ZERO
+        cdef int64_t r = d128_toInt64TowardZero(self._v, &c)
+        if f.bits & 1:  # invalidOperation
+            if d128_isNAN(self._v):
+                raise ValueError("cannot convert Decimal128 NaN to integer")
+            raise OverflowError("Decimal128 out of int64 range for int()")
+        return r
+
     # --- Rendering -----------------------------------------------------------
+
+    def to_string(self, style=DecimalStyle.AUTOMATIC):
+        cdef char buf[64]
+        cdef int n = d128_format(self._v, <int>int(style), buf)
+        return buf[:n].decode("ascii")
 
     def __str__(self):
         cdef char buf[64]
@@ -258,6 +419,11 @@ cdef class Decimal128:
 
     def __repr__(self):
         return "Decimal128('%s')" % (self.__str__(),)
+
+    def __format__(self, format_spec):
+        # The core renders full precision in four styles; apply any Python
+        # string format spec (fill/align/width) to the automatic rendering.
+        return format(self.__str__(), format_spec)
 
 
 # ===========================================================================
@@ -275,6 +441,52 @@ cdef Decimal128 _multiply_rnd(object a, object b, int rnd):
 
 cdef Decimal128 _divide_rnd(object a, object b, int rnd):
     return Decimal128._wrap(d128_divide_rnd(_vof(a), _vof(b), rnd))
+
+cdef Decimal128 _rti_rnd(object a, int rnd):
+    return Decimal128._wrap(d128_roundedToIntegralRnd(_vof(a), rnd))
+
+cdef _toint_rnd(object a, int rnd):
+    # Directed conversion, no flag sink (quiet); returns a Python int.
+    return _toint_dispatch(rnd, _vof(a), NULL)
+
+
+# --- rounding-direction dispatch shared by Rounding and DecimalContext -------
+
+cdef int64_t _toint_dispatch(int rnd, D128 x, Context *cnull):
+    if rnd == 1:
+        return d128_toInt64TiesToAway(x, cnull)
+    elif rnd == 2:
+        return d128_toInt64TowardZero(x, cnull)
+    elif rnd == 3:
+        return d128_toInt64TowardPositive(x, cnull)
+    elif rnd == 4:
+        return d128_toInt64TowardNegative(x, cnull)
+    else:
+        return d128_toInt64TiesToEven(x, cnull)
+
+cdef int64_t _toint_signal_dispatch(int rnd, D128 x, Context *cnull):
+    if rnd == 1:
+        return d128_toInt64TiesToAwaySignalInexact(x, cnull)
+    elif rnd == 2:
+        return d128_toInt64TowardZeroSignalInexact(x, cnull)
+    elif rnd == 3:
+        return d128_toInt64TowardPositiveSignalInexact(x, cnull)
+    elif rnd == 4:
+        return d128_toInt64TowardNegativeSignalInexact(x, cnull)
+    else:
+        return d128_toInt64TiesToEvenSignalInexact(x, cnull)
+
+cdef D128 _rti_ctx_dispatch(int rnd, D128 x, Context *c):
+    if rnd == 1:
+        return d128_roundToIntegralTiesToAway_ctx(x, c)
+    elif rnd == 2:
+        return d128_roundToIntegralTowardZero_ctx(x, c)
+    elif rnd == 3:
+        return d128_roundToIntegralTowardPositive_ctx(x, c)
+    elif rnd == 4:
+        return d128_roundToIntegralTowardNegative_ctx(x, c)
+    else:
+        return d128_roundToIntegralTiesToEven_ctx(x, c)
 
 
 # ===========================================================================
@@ -344,6 +556,22 @@ cdef class DecimalContext:
         if trapped != 0:
             _raise_traps(trapped)
 
+    cdef Decimal128 _binop(self, binop_ctx_t fn, object a, object b):
+        cdef D128 av = _vof(a), bv = _vof(b)
+        cdef int64_t before = self._flags.bits
+        cdef Context c = context_make(self._round, &self._flags)
+        cdef D128 r = fn(av, bv, &c)
+        self._trap(before)
+        return Decimal128._wrap(r)
+
+    cdef Decimal128 _unop(self, unop_ctx_t fn, object a):
+        cdef D128 av = _vof(a)
+        cdef int64_t before = self._flags.bits
+        cdef Context c = context_make(self._round, &self._flags)
+        cdef D128 r = fn(av, &c)
+        self._trap(before)
+        return Decimal128._wrap(r)
+
     # --- Parsing -------------------------------------------------------------
 
     def parse_or_nan(self, s):
@@ -365,36 +593,28 @@ cdef class DecimalContext:
     # --- Arithmetic: receiver methods (the `_ctx` rung) ----------------------
 
     def add(self, a, b):
-        cdef D128 av = _vof(a), bv = _vof(b)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_add_ctx(av, bv, &c)
-        self._trap(before)
-        return Decimal128._wrap(r)
+        return self._binop(d128_add_ctx, a, b)
 
     def subtract(self, a, b):
-        cdef D128 av = _vof(a), bv = _vof(b)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_subtract_ctx(av, bv, &c)
-        self._trap(before)
-        return Decimal128._wrap(r)
+        return self._binop(d128_subtract_ctx, a, b)
 
     def multiply(self, a, b):
-        cdef D128 av = _vof(a), bv = _vof(b)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_multiply_ctx(av, bv, &c)
-        self._trap(before)
-        return Decimal128._wrap(r)
+        return self._binop(d128_multiply_ctx, a, b)
 
     def divide(self, a, b):
-        cdef D128 av = _vof(a), bv = _vof(b)
-        cdef int64_t before = self._flags.bits
-        cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_divide_ctx(av, bv, &c)
-        self._trap(before)
-        return Decimal128._wrap(r)
+        return self._binop(d128_divide_ctx, a, b)
+
+    def integer_divide(self, a, b):
+        return self._binop(d128_divideInteger_ctx, a, b)
+
+    def remainder(self, a, b):
+        return self._binop(d128_remainderTrunc_ctx, a, b)
+
+    def remainder_near(self, a, b):
+        return self._binop(d128_remainderNear_ctx, a, b)
+
+    def square_root(self, a):
+        return self._unop(d128_sqrt_ctx, a)
 
     def fma(self, a, b, c_operand):
         """Fused multiply-add: a*b + c_operand, single rounding (Section 11.3)."""
@@ -405,37 +625,109 @@ cdef class DecimalContext:
         self._trap(before)
         return Decimal128._wrap(r)
 
-    def square_root(self, a):
+    # --- Selection: min/max family (the `_ctx` rung) -------------------------
+
+    def minimum(self, a, b):
+        return self._binop(d128_minimum_ctx, a, b)
+
+    def maximum(self, a, b):
+        return self._binop(d128_maximum_ctx, a, b)
+
+    def minimum_number(self, a, b):
+        return self._binop(d128_minimumNumber_ctx, a, b)
+
+    def maximum_number(self, a, b):
+        return self._binop(d128_maximumNumber_ctx, a, b)
+
+    def minimum_magnitude(self, a, b):
+        return self._binop(d128_minimumMagnitude_ctx, a, b)
+
+    def maximum_magnitude(self, a, b):
+        return self._binop(d128_maximumMagnitude_ctx, a, b)
+
+    def minimum_magnitude_number(self, a, b):
+        return self._binop(d128_minimumMagnitudeNumber_ctx, a, b)
+
+    def maximum_magnitude_number(self, a, b):
+        return self._binop(d128_maximumMagnitudeNumber_ctx, a, b)
+
+    # --- Exponent / integral / quantize / quantum (the `_ctx` rung) ----------
+
+    def quantize(self, a, b):
+        return self._binop(d128_quantize, a, b)
+
+    def logb(self, a):
+        return self._unop(d128_logB, a)
+
+    def scaleb(self, a, n):
         cdef D128 av = _vof(a)
         cdef int64_t before = self._flags.bits
         cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_sqrt_ctx(av, &c)
+        cdef D128 r = d128_scaleB(av, <int>n, &c)
         self._trap(before)
         return Decimal128._wrap(r)
 
-    def integer_divide(self, a, b):
-        cdef D128 av = _vof(a), bv = _vof(b)
+    def strip_trailing_zeros(self, a):
+        cdef D128 av = _vof(a)
         cdef int64_t before = self._flags.bits
         cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_divideInteger_ctx(av, bv, &c)
+        cdef D128 r = d128_stripTrailingZeros_ctx(av, 34, &c)
         self._trap(before)
         return Decimal128._wrap(r)
 
-    def remainder(self, a, b):
-        cdef D128 av = _vof(a), bv = _vof(b)
+    def round_to_integral(self, a):
+        cdef D128 av = _vof(a)
         cdef int64_t before = self._flags.bits
         cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_remainderTrunc_ctx(av, bv, &c)
+        cdef D128 r = _rti_ctx_dispatch(self._round, av, &c)
         self._trap(before)
         return Decimal128._wrap(r)
 
-    def remainder_near(self, a, b):
+    def quantum_exponent(self, a):
+        cdef D128 av = _vof(a)
+        cdef int64_t before = self._flags.bits
+        cdef Context c = context_make(self._round, &self._flags)
+        cdef int64_t r = d128_quantumInt(av, &c)
+        self._trap(before)
+        return r
+
+    # --- Comparison (the flag-raising forms) ---------------------------------
+
+    def compare(self, a, b):
         cdef D128 av = _vof(a), bv = _vof(b)
         cdef int64_t before = self._flags.bits
         cdef Context c = context_make(self._round, &self._flags)
-        cdef D128 r = d128_remainderNear_ctx(av, bv, &c)
+        cdef int r = d128_compare_ctx(av, bv, &c)
         self._trap(before)
-        return Decimal128._wrap(r)
+        return DecimalComparison(r)
+
+    def compare_signaling(self, a, b):
+        cdef D128 av = _vof(a), bv = _vof(b)
+        cdef int64_t before = self._flags.bits
+        cdef Context c = context_make(self._round, &self._flags)
+        cdef int r = d128_compareSignaling_ctx(av, bv, &c)
+        self._trap(before)
+        return DecimalComparison(r)
+
+    # --- Integer conversion (Section 4.8 / 11.2.2) ---------------------------
+
+    def convert_to_integer(self, a):
+        """Directed conversion to int using ctx.rounding; flags accumulate."""
+        cdef D128 av = _vof(a)
+        cdef int64_t before = self._flags.bits
+        cdef Context c = context_make(self._round, &self._flags)
+        cdef int64_t r = _toint_dispatch(self._round, av, &c)
+        self._trap(before)
+        return r
+
+    def convert_to_integer_signaling_inexact(self, a):
+        """As convert_to_integer, but also signals inexact on a discarded fraction."""
+        cdef D128 av = _vof(a)
+        cdef int64_t before = self._flags.bits
+        cdef Context c = context_make(self._round, &self._flags)
+        cdef int64_t r = _toint_signal_dispatch(self._round, av, &c)
+        self._trap(before)
+        return r
 
 
 # ===========================================================================
