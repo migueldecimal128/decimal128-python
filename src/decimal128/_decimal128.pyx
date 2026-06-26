@@ -16,10 +16,11 @@ import threading
 from contextlib import contextmanager
 
 from cpython.object cimport Py_EQ, Py_NE, Py_LT, Py_LE, Py_GT, Py_GE
-from libc.stdint cimport int64_t
+from libc.stdint cimport int64_t, uint64_t
 
 from _cdecl cimport (
-    D128, D128_QNAN0, Round, Flags, Context,
+    D128, D128_QNAN0, U128, Round, Flags, Context,
+    d128_toBID, d128_fromBID, d128_toDPD, d128_fromDPD,
     flags_make, context_make,
     d128_parse, d128_parse_ctx,
     d128_add_tte, d128_subtract_tte, d128_multiply_tte, d128_divide_tte,
@@ -188,6 +189,26 @@ cdef inline D128 _vof(object x) except *:
             "expected Decimal128 operand, got %s" % type(x).__name__
         )
     return (<Decimal128>x)._v
+
+
+# --- 128-bit interchange bit-pattern <-> Python int -------------------------
+
+cdef object _u128_to_int(U128 u):
+    cdef uint64_t lo = <uint64_t>u.dw0
+    cdef uint64_t hi = <uint64_t>u.dw1
+    return (<object>hi << 64) | <object>lo
+
+cdef U128 _u128_from_int(object value) except *:
+    if (not isinstance(value, int)) or isinstance(value, bool):
+        raise TypeError("bit pattern must be an int, not %s" % type(value).__name__)
+    if value < 0 or value >= (1 << 128):
+        raise ValueError("bit pattern must be a 128-bit unsigned integer (0 <= n < 2**128)")
+    cdef U128 u
+    cdef uint64_t lo = <uint64_t>(value & 0xFFFFFFFFFFFFFFFF)
+    cdef uint64_t hi = <uint64_t>((value >> 64) & 0xFFFFFFFFFFFFFFFF)
+    u.dw0 = <int64_t>lo
+    u.dw1 = <int64_t>hi
+    return u
 
 
 # ===========================================================================
@@ -450,6 +471,28 @@ cdef class Decimal128:
                 raise ValueError("cannot convert Decimal128 NaN to integer")
             raise OverflowError("Decimal128 out of int64 range for int()")
         return r
+
+    # --- Interchange: BID / DPD 128-bit patterns (Section 4.7; lossless) ------
+
+    @classmethod
+    def from_bid(cls, pattern):
+        """Decode a Decimal128 from a 128-bit BID bit pattern (int, lossless)."""
+        return Decimal128._wrap(d128_fromBID(_u128_from_int(pattern)))
+
+    @classmethod
+    def from_dpd(cls, pattern):
+        """Decode a Decimal128 from a 128-bit DPD bit pattern (int, lossless)."""
+        return Decimal128._wrap(d128_fromDPD(_u128_from_int(pattern)))
+
+    @property
+    def bid_bit_pattern(self):
+        """The 128-bit BID (Binary Integer Decimal) encoding, as an int."""
+        return _u128_to_int(d128_toBID(self._v))
+
+    @property
+    def dpd_bit_pattern(self):
+        """The 128-bit DPD (Densely Packed Decimal) encoding, as an int."""
+        return _u128_to_int(d128_toDPD(self._v))
 
     # --- Rendering -----------------------------------------------------------
 

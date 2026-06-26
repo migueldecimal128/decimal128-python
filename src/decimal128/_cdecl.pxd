@@ -20,6 +20,11 @@ cdef extern from "decimal128.h":
 
     const D128 D128_QNAN0
 
+    # 128-bit magnitude (dw0 least significant); the interchange bit-pattern type.
+    ctypedef struct U128:
+        int64_t dw0
+        int64_t dw1
+
     # --- Rounding / flags / context facade -----------------------------------
     ctypedef int Round
     ctypedef int Exception754
@@ -149,6 +154,12 @@ cdef extern from "decimal128.h":
     D128 d128_pown_ctx(D128 x, int n, Context *ctx)
     D128 d128_rootn_ctx(D128 x, int n, Context *ctx)
     D128 d128_compound_ctx(D128 x, int n, Context *ctx)
+
+    # --- Interchange: BID / DPD 128-bit encodings (lossless, never signals) ---
+    U128 d128_toBID(D128 x)
+    D128 d128_fromBID(U128 bid)
+    U128 d128_toDPD(D128 x)
+    D128 d128_fromDPD(U128 dpd)
 
     # --- Sign manipulation (bit-level, never signals; static inline) ----------
     D128 d128_negate(D128 x)
