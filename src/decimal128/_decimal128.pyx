@@ -17,6 +17,7 @@ from contextlib import contextmanager
 
 from cpython.object cimport Py_EQ, Py_NE, Py_LT, Py_LE, Py_GT, Py_GE
 from libc.stdint cimport int64_t, uint64_t
+from libc.stdlib cimport malloc, free
 
 from _cdecl cimport (
     D128, D128_QNAN0, U128, Round, Flags, Context,
@@ -57,6 +58,12 @@ from _cdecl cimport (
     d128_isNAN, d128_isSNAN, d128_isFinite, d128_isINF, d128_isZER,
     d128_isNegative, d128_isNormal, d128_isSubnormal, d128_isCanonical,
     d128_ieeeClass,
+    AmortizationRow as CAmortizationRow,
+    d128_simpleInterest_tte, d128_compoundInterest_tte, d128_effectiveAnnualRate_tte,
+    d128_mortgagePayment_tte, d128_amortizationSchedule_tte,
+    d128_presentValueAnnuity_tte, d128_futureValueAnnuity_tte,
+    d128_presentValue_tte, d128_futureValue_tte, d128_cagr_tte,
+    d128_npv_tte, d128_irr_tte, d128_mirr_tte,
     d128_format, FORMAT_AUTO,
 )
 
@@ -940,3 +947,166 @@ def localcontext(ctx=None):
         yield new
     finally:
         setcontext(old)
+
+
+# ===========================================================================
+# Finance -- convenience compositions over the core (BasicFinance), all
+# ties-to-even and quiet. An uninstantiable namespace of static methods.
+# ===========================================================================
+
+class AmortizationRow:
+    """One row of an amortization schedule."""
+
+    __slots__ = ("period", "payment", "interest", "principal_paid", "balance")
+
+    def __init__(self, period, payment, interest, principal_paid, balance):
+        self.period = period
+        self.payment = payment
+        self.interest = interest
+        self.principal_paid = principal_paid
+        self.balance = balance
+
+    def __repr__(self):
+        return ("AmortizationRow(period=%d, payment=%s, interest=%s, "
+                "principal_paid=%s, balance=%s)"
+                % (self.period, self.payment, self.interest,
+                   self.principal_paid, self.balance))
+
+
+cdef D128 *_to_d128_array(object cash_flows, int *count_out) except NULL:
+    cdef int n = len(cash_flows)
+    cdef D128 *arr = <D128 *>malloc((n if n > 0 else 1) * sizeof(D128))
+    if arr == NULL:
+        raise MemoryError()
+    cdef int i
+    for i in range(n):
+        arr[i] = _vof(cash_flows[i])
+    count_out[0] = n
+    return arr
+
+
+class Finance:
+    """Financial calculations over Decimal128 (compositions over the core, all
+    ties-to-even/quiet). Uninstantiable: every member is a static method."""
+
+    def __init__(self):
+        raise TypeError("Finance is a namespace and cannot be instantiated")
+
+    @staticmethod
+    def simple_interest(principal, rate, periods):
+        """principal x rate x periods."""
+        return Decimal128._wrap(
+            d128_simpleInterest_tte(_vof(principal), _vof(rate), _vof(periods)))
+
+    @staticmethod
+    def compound_interest(principal, rate, periods):
+        """principal x (1 + rate)**periods (integer periods)."""
+        return Decimal128._wrap(
+            d128_compoundInterest_tte(_vof(principal), _vof(rate), <int>periods))
+
+    @staticmethod
+    def effective_annual_rate(nominal_rate, times_per_year):
+        """(1 + nominal_rate / times_per_year)**times_per_year - 1."""
+        return Decimal128._wrap(
+            d128_effectiveAnnualRate_tte(_vof(nominal_rate), <int>times_per_year))
+
+    @staticmethod
+    def mortgage_payment(principal, periodic_rate, num_payments):
+        """Fixed-rate mortgage / annuity payment (rate 0 -> principal/num_payments)."""
+        return Decimal128._wrap(
+            d128_mortgagePayment_tte(_vof(principal), _vof(periodic_rate), <int>num_payments))
+
+    @staticmethod
+    def amortization_schedule(principal, periodic_rate, num_payments):
+        """One AmortizationRow per payment period."""
+        cdef int n = <int>num_payments
+        if n <= 0:
+            return []
+        cdef CAmortizationRow *rows = <CAmortizationRow *>malloc(n * sizeof(CAmortizationRow))
+        if rows == NULL:
+            raise MemoryError()
+        cdef int i
+        try:
+            d128_amortizationSchedule_tte(_vof(principal), _vof(periodic_rate), n, rows)
+            result = []
+            for i in range(n):
+                result.append(AmortizationRow(
+                    rows[i].period,
+                    Decimal128._wrap(rows[i].payment),
+                    Decimal128._wrap(rows[i].interest),
+                    Decimal128._wrap(rows[i].principalPaid),
+                    Decimal128._wrap(rows[i].balance),
+                ))
+            return result
+        finally:
+            free(rows)
+
+    @staticmethod
+    def present_value_annuity(payment, periodic_rate, num_periods):
+        """Present value of an ordinary annuity (rate 0 -> payment x num_periods)."""
+        return Decimal128._wrap(
+            d128_presentValueAnnuity_tte(_vof(payment), _vof(periodic_rate), <int>num_periods))
+
+    @staticmethod
+    def future_value_annuity(payment, periodic_rate, num_periods):
+        """Future value of an ordinary annuity (rate 0 -> payment x num_periods)."""
+        return Decimal128._wrap(
+            d128_futureValueAnnuity_tte(_vof(payment), _vof(periodic_rate), <int>num_periods))
+
+    @staticmethod
+    def present_value(future_value, rate, num_periods):
+        """future_value / (1 + rate)**num_periods."""
+        return Decimal128._wrap(
+            d128_presentValue_tte(_vof(future_value), _vof(rate), <int>num_periods))
+
+    @staticmethod
+    def future_value(present_value, rate, num_periods):
+        """present_value x (1 + rate)**num_periods."""
+        return Decimal128._wrap(
+            d128_futureValue_tte(_vof(present_value), _vof(rate), <int>num_periods))
+
+    @staticmethod
+    def cagr(present_value, future_value, num_periods):
+        """Compound annual growth rate (both values must be positive)."""
+        return Decimal128._wrap(
+            d128_cagr_tte(_vof(present_value), _vof(future_value), <int>num_periods))
+
+    @staticmethod
+    def npv(rate, cash_flows):
+        """Net present value; cash_flows[0] is the immediate (t=0) flow."""
+        cdef int n
+        cdef D128 *arr = _to_d128_array(cash_flows, &n)
+        try:
+            return Decimal128._wrap(d128_npv_tte(_vof(rate), arr, n))
+        finally:
+            free(arr)
+
+    @staticmethod
+    def irr(cash_flows, guess, tolerance, max_iter):
+        """Internal rate of return (Newton-Raphson), or None if it does not
+        converge. Needs >= 2 cash flows."""
+        cdef int n
+        cdef D128 *arr = _to_d128_array(cash_flows, &n)
+        cdef D128 r
+        try:
+            r = d128_irr_tte(arr, n, _vof(guess), _vof(tolerance), <int>max_iter)
+        finally:
+            free(arr)
+        res = Decimal128._wrap(r)
+        return None if res.is_nan else res
+
+    @staticmethod
+    def irr_default(cash_flows):
+        """irr with the conventional defaults (guess 0.1, tolerance 1e-10, 200 iters)."""
+        return Finance.irr(cash_flows, Decimal128("0.1"), Decimal128("1e-10"), 200)
+
+    @staticmethod
+    def mirr(cash_flows, finance_rate, reinvest_rate):
+        """Modified IRR (needs at least one negative cash flow)."""
+        cdef int n
+        cdef D128 *arr = _to_d128_array(cash_flows, &n)
+        try:
+            return Decimal128._wrap(
+                d128_mirr_tte(arr, n, _vof(finance_rate), _vof(reinvest_rate)))
+        finally:
+            free(arr)

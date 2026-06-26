@@ -188,6 +188,28 @@ cdef extern from "decimal128.h":
     bint d128_isCanonical(D128 x)
     int d128_ieeeClass(D128 x)
 
+    # --- Finance (compositions over the core; all ties-to-even, quiet) -------
+    ctypedef struct AmortizationRow:
+        int period
+        D128 payment
+        D128 interest
+        D128 principalPaid
+        D128 balance
+
+    D128 d128_simpleInterest_tte(D128 principal, D128 rate, D128 periods)
+    D128 d128_compoundInterest_tte(D128 principal, D128 rate, int numPeriods)
+    D128 d128_effectiveAnnualRate_tte(D128 nominalRate, int timesPerYear)
+    D128 d128_mortgagePayment_tte(D128 principal, D128 periodicRate, int numPayments)
+    void d128_amortizationSchedule_tte(D128 principal, D128 periodicRate, int numPayments, AmortizationRow *out)
+    D128 d128_presentValueAnnuity_tte(D128 payment, D128 periodicRate, int numPeriods)
+    D128 d128_futureValueAnnuity_tte(D128 payment, D128 periodicRate, int numPeriods)
+    D128 d128_presentValue_tte(D128 futureValue, D128 rate, int numPeriods)
+    D128 d128_futureValue_tte(D128 presentValue, D128 rate, int numPeriods)
+    D128 d128_cagr_tte(D128 presentValue, D128 futureValue, int numPeriods)
+    D128 d128_npv_tte(D128 rate, const D128 *cashFlows, int count)
+    D128 d128_irr_tte(const D128 *cashFlows, int count, D128 guess, D128 tolerance, int maxIter)
+    D128 d128_mirr_tte(const D128 *cashFlows, int count, D128 financeRate, D128 reinvestRate)
+
     # --- Formatting ----------------------------------------------------------
     int d128_format(D128 x, int formatStyle, char *out)
     int FORMAT_AUTO
