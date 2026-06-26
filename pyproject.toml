@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "decimal128"
-version = "0.0.0"
+version = "0.1.0"
 description = "A first-class, immutable Decimal128 type wrapping the decimal128-c core"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -12,16 +12,40 @@ license = { text = "MIT" }
 authors = [{ name = "Miguel", email = "miguel@decimal128.com" }]
 keywords = ["decimal", "decimal128", "ieee754", "fixed-point", "arbitrary-precision"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
     "Programming Language :: C",
     "Programming Language :: Cython",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: Scientific/Engineering :: Mathematics",
 ]
 
+[project.optional-dependencies]
+test = ["pytest"]
+
 [project.urls]
 Homepage = "https://decimal128.com"
+Source = "https://github.com/migueldecimal128/decimal128-python"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# --- Wheel builds -----------------------------------------------------------
+# 64-bit CPython on manylinux/musllinux + macOS. Windows is gated on MSVC's lack
+# of `unsigned __int128` (the core will not compile under MSVC); 32-bit lacks the
+# 128-bit integer type entirely. PyPy is not targeted. (PythonWrapperPort.md Section 8.)
+[tool.cibuildwheel]
+build-frontend = "build"
+skip = ["pp*", "*-win32", "*_i686", "*-win_amd64"]
+test-requires = "pytest"
+# The Rosetta corpora are not in the wheel; that test self-skips if absent.
+test-command = "pytest {project}/tests"
+
+[tool.cibuildwheel.macos]
+archs = ["x86_64", "arm64"]
+
+[tool.cibuildwheel.linux]
+archs = ["x86_64", "aarch64"]
