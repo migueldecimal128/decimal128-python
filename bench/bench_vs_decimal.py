@@ -22,8 +22,11 @@ decimal.setcontext(Context(prec=34, Emax=6144, Emin=-6143,
 A34 = "12345.67890123456789012345678901234"   # 34 significant digits
 B34 = "98765.43210987654321098765432109876"
 
-# (op, band, profile, a, b, symbol) -- operands identical to run i (§4.4) so the
-# same-process numbers line up with the external baseline.
+# (op, band, profile, a, b, symbol). add/sub/mul operands are identical to run i (§4.4)
+# so those rows line up with the external baseline; the divide bands were rebuilt to the
+# BenchmarkMatrix.md §3.3 taxonomy (CD/WD/XD non-terminating + explicit ET/PT) — the
+# earlier all-"P-max" div rows only varied the divisor over a 34-digit dividend and so
+# never exercised the compact/exact-terminating path the C bench (run h) measured.
 CASES = [
     ("add", "SQ", "P-fin", "123456.789", "987654.321", "+"),
     ("sub", "SQ", "P-fin", "123456.789", "987654.321", "-"),
@@ -38,9 +41,14 @@ CASES = [
     ("mul", "CP", "P-fin", "12345.678", "9876.54321", "*"),          # product <= 34
     ("mul", "WP", "P-fin", "123456789012345678", "987654321098765432", "*"),  # ~36
     ("mul", "XP", "P-max", A34, B34, "*"),                            # ~68
-    ("div", "CD", "P-max", A34, "98.76", "/"),                        # divisor 4 digits
-    ("div", "WD", "P-max", A34, "9876.54321", "/"),                   # divisor 9 digits
-    ("div", "XD", "P-max", A34, B34, "/"),                            # divisor 34 digits
+    # Divide bands per BenchmarkMatrix.md §3.3 — binned by divisor digitLen, with the
+    # quotient NON-terminating so the residue is inexact (the generic kernel path):
+    ("div", "CD", "P-fin", A34, "98.76", "/"),       # divisor 4 dig  -> 128÷64 (cheapest)
+    ("div", "WD", "P-fin", A34, "9876.54321", "/"),  # divisor 9 dig  -> 256÷64
+    ("div", "XD", "P-max", A34, B34, "/"),           # divisor 34 dig -> 256÷128 M&G (costliest)
+    # Value-driven fast/slow paths (the strip that run h's random CD accidentally hit):
+    ("div", "ET", "P-gen", A34, "1.25", "/"),        # exact/terminating: A34/1.25 = A34*0.8 exact
+    ("div", "PT", "P-gen", A34, "1000", "/"),        # power-of-ten divisor (y = 10^3)
 ]
 
 REPEAT = 9
