@@ -76,7 +76,9 @@ static inline void Decimal128_dealloc(Decimal128Object *self) {
         freelist_head = self;
         freelist_size++;
     } else {
+        PyTypeObject *tp = Py_TYPE(self);
         PyObject_Free(self);
+        Py_DECREF(tp);
     }
 }
 
@@ -1281,9 +1283,11 @@ static int LocalContext_init(LocalContextObject *self, PyObject *args, PyObject 
 }
 
 static void LocalContext_dealloc(LocalContextObject *self) {
+    PyTypeObject *tp = Py_TYPE(self);
     Py_XDECREF(self->old_ctx);
     Py_XDECREF(self->new_ctx);
     PyObject_Free(self);
+    Py_DECREF(tp);
 }
 
 static PyObject *LocalContext_enter(LocalContextObject *self, PyObject *Py_UNUSED(ignored)) {
