@@ -33,8 +33,10 @@ static PyObject *default_context = NULL;
 
 typedef struct Decimal128Object {
     PyObject_HEAD
-    D128 _v;
-    struct Decimal128Object *next;
+    union {
+        D128 _v;
+        struct Decimal128Object *next;
+    };
 } Decimal128Object;
 
 typedef struct {
