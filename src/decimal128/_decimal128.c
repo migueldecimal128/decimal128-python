@@ -31,9 +31,10 @@ static PyObject *AmortizationRowClass = NULL;
 static PyObject *threading_local_ctx = NULL;
 static PyObject *default_context = NULL;
 
-typedef struct {
+typedef struct Decimal128Object {
     PyObject_HEAD
     D128 _v;
+    struct Decimal128Object *next;
 } Decimal128Object;
 
 typedef struct {
@@ -51,13 +52,15 @@ typedef struct {
 
 /* Freelist for Decimal128Object */
 #define FREELIST_MAX 1024
-static Decimal128Object *freelist[FREELIST_MAX];
+static Decimal128Object *freelist_head = NULL;
 static int freelist_size = 0;
 
 static inline Decimal128Object *Decimal128_alloc_from_freelist(void) {
     Decimal128Object *self;
-    if (freelist_size > 0) {
-        self = freelist[--freelist_size];
+    if (freelist_head != NULL) {
+        self = freelist_head;
+        freelist_head = self->next;
+        freelist_size--;
         _Py_NewReference((PyObject *)self);
     } else {
         self = PyObject_New(Decimal128Object, &Decimal128Type);
@@ -67,7 +70,9 @@ static inline Decimal128Object *Decimal128_alloc_from_freelist(void) {
 
 static inline void Decimal128_dealloc(Decimal128Object *self) {
     if (freelist_size < FREELIST_MAX) {
-        freelist[freelist_size++] = self;
+        self->next = freelist_head;
+        freelist_head = self;
+        freelist_size++;
     } else {
         PyObject_Del(self);
     }
