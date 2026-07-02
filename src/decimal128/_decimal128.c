@@ -52,22 +52,6 @@ typedef struct {
     PyObject *new_ctx;
 } LocalContextObject;
 
-static inline PyObject *_typename_bytes(PyObject *obj) {
-    PyObject *type = (PyObject *)Py_TYPE(obj);
-    PyObject *name = PyObject_GetAttrString(type, "__name__");
-    if (!name) {
-        PyErr_Clear();
-        return PyBytes_FromString("unknown");
-    }
-    PyObject *bytes = PyUnicode_AsUTF8String(name);
-    Py_DECREF(name);
-    if (!bytes) {
-        PyErr_Clear();
-        return PyBytes_FromString("unknown");
-    }
-    return bytes;
-}
-
 /* Freelist for Decimal128Object */
 #define FREELIST_MAX 1024
 static Decimal128Object *freelist_head = NULL;
@@ -111,9 +95,10 @@ static inline int _vof(PyObject *obj, D128 *out) {
         *out = ((Decimal128Object *)obj)->_v;
         return 1;
     }
-    PyObject *tp_bytes = _typename_bytes(obj);
-    PyErr_Format(PyExc_TypeError, "expected Decimal128 operand, got %s", PyBytes_AsString(tp_bytes));
-    Py_DECREF(tp_bytes);
+    PyObject *tp_name = PyObject_GetAttrString((PyObject *)Py_TYPE(obj), "__name__");
+    if (!tp_name) PyErr_Clear();
+    PyErr_Format(PyExc_TypeError, "expected Decimal128 operand, got %S", tp_name ? tp_name : Py_None);
+    Py_XDECREF(tp_name);
     return 0;
 }
 
@@ -281,9 +266,10 @@ static int Decimal128_init(Decimal128Object *self, PyObject *args, PyObject *kwd
         }
         return 0;
     } else {
-        PyObject *tp_bytes = _typename_bytes(value);
-        PyErr_Format(PyExc_TypeError, "Decimal128() argument must be str or int, not %s", PyBytes_AsString(tp_bytes));
-        Py_DECREF(tp_bytes);
+        PyObject *tp_name = PyObject_GetAttrString((PyObject *)Py_TYPE(value), "__name__");
+        if (!tp_name) PyErr_Clear();
+        PyErr_Format(PyExc_TypeError, "Decimal128() argument must be str or int, not %S", tp_name ? tp_name : Py_None);
+        Py_XDECREF(tp_name);
         return -1;
     }
 }
@@ -548,9 +534,10 @@ static PyObject *Decimal128_parse(PyObject *cls, PyObject *args) {
     PyObject *s_obj;
     if (!PyArg_ParseTuple(args, "O", &s_obj)) return NULL;
     if (!PyUnicode_Check(s_obj)) {
-        PyObject *tp_bytes = _typename_bytes(s_obj);
-        PyErr_Format(PyExc_TypeError, "parse() argument must be str, not %s", PyBytes_AsString(tp_bytes));
-        Py_DECREF(tp_bytes);
+        PyObject *tp_name = PyObject_GetAttrString((PyObject *)Py_TYPE(s_obj), "__name__");
+        if (!tp_name) PyErr_Clear();
+        PyErr_Format(PyExc_TypeError, "parse() argument must be str, not %S", tp_name ? tp_name : Py_None);
+        Py_XDECREF(tp_name);
         return NULL;
     }
     PyObject *ascii = PyUnicode_AsASCIIString(s_obj);
@@ -569,9 +556,10 @@ static PyObject *Decimal128_parse_or_nan(PyObject *cls, PyObject *args) {
     PyObject *s_obj;
     if (!PyArg_ParseTuple(args, "O", &s_obj)) return NULL;
     if (!PyUnicode_Check(s_obj)) {
-        PyObject *tp_bytes = _typename_bytes(s_obj);
-        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %s", PyBytes_AsString(tp_bytes));
-        Py_DECREF(tp_bytes);
+        PyObject *tp_name = PyObject_GetAttrString((PyObject *)Py_TYPE(s_obj), "__name__");
+        if (!tp_name) PyErr_Clear();
+        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %S", tp_name ? tp_name : Py_None);
+        Py_XDECREF(tp_name);
         return NULL;
     }
     PyObject *ascii = PyUnicode_AsASCIIString(s_obj);
@@ -1201,9 +1189,10 @@ static PyObject *DecimalContext_parse_or_nan(DecimalContextObject *self, PyObjec
     PyObject *s_obj;
     if (!PyArg_ParseTuple(args, "O", &s_obj)) return NULL;
     if (!PyUnicode_Check(s_obj)) {
-        PyObject *tp_bytes = _typename_bytes(s_obj);
-        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %s", PyBytes_AsString(tp_bytes));
-        Py_DECREF(tp_bytes);
+        PyObject *tp_name = PyObject_GetAttrString((PyObject *)Py_TYPE(s_obj), "__name__");
+        if (!tp_name) PyErr_Clear();
+        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %S", tp_name ? tp_name : Py_None);
+        Py_XDECREF(tp_name);
         return NULL;
     }
     PyObject *ascii = PyUnicode_AsASCIIString(s_obj);
