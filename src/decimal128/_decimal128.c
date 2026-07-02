@@ -1397,6 +1397,12 @@ static PyObject *Finance_mortgage_payment(PyObject *self, PyObject *args) {
     return _wrap(d128_mortgagePayment_tte(p, r, (int)n));
 }
 
+/* Upper bound on numPayments. Far beyond any real amortization schedule
+ * (a century of daily payments is ~36,500), while keeping the count within
+ * `int` for the core API and bounding the malloc size and loop index so a
+ * large caller-supplied count cannot overflow them into a hang/crash. */
+#define MAX_AMORTIZATION_PAYMENTS 100000
+
 static PyObject *Finance_amortization_schedule(PyObject *self, PyObject *args) {
     PyObject *p_obj, *r_obj, *n_obj;
     if (!PyArg_ParseTuple(args, "OOO", &p_obj, &r_obj, &n_obj)) return NULL;
@@ -1405,20 +1411,24 @@ static PyObject *Finance_amortization_schedule(PyObject *self, PyObject *args) {
     long n = PyLong_AsLong(n_obj);
     if (PyErr_Occurred()) return NULL;
     if (n <= 0) return PyList_New(0);
-    
-    AmortizationRow *rows = (AmortizationRow *)malloc(n * sizeof(AmortizationRow));
+    if (n > MAX_AMORTIZATION_PAYMENTS) {
+        PyErr_Format(PyExc_ValueError, "numPayments too large (max %d)", MAX_AMORTIZATION_PAYMENTS);
+        return NULL;
+    }
+
+    AmortizationRow *rows = (AmortizationRow *)malloc((size_t)n * sizeof(AmortizationRow));
     if (!rows) {
         PyErr_NoMemory();
         return NULL;
     }
     d128_amortizationSchedule_tte(p, r, (int)n, rows);
-    
+
     PyObject *list = PyList_New(n);
     if (!list) {
         free(rows);
         return NULL;
     }
-    for (int i = 0; i < n; i++) {
+    for (long i = 0; i < n; i++) {
         PyObject *period_obj = PyLong_FromLong(rows[i].period);
         PyObject *payment_obj = _wrap(rows[i].payment);
         PyObject *interest_obj = _wrap(rows[i].interest);
