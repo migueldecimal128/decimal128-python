@@ -181,30 +181,50 @@ static int _u128_from_int(PyObject *value, U128 *out) {
         PyErr_SetString(PyExc_TypeError, "bit pattern must be an int");
         return 0;
     }
+    /* Range check: 0 <= value < 2**128. Every temporary is owned and released;
+     * the shift operands must not be passed inline to PyNumber_* (which does not
+     * steal them) or they leak, and a NULL from OOM must not reach PyNumber_*. */
     PyObject *zero = PyLong_FromLong(0);
-    PyObject *limit = PyNumber_Lshift(PyLong_FromLong(1), PyLong_FromLong(128));
-    if (PyObject_RichCompareBool(value, zero, Py_LT) || PyObject_RichCompareBool(value, limit, Py_GE)) {
-        PyErr_SetString(PyExc_ValueError, "bit pattern must be a 128-bit unsigned integer (0 <= n < 2**128)");
-        Py_DECREF(zero);
-        Py_DECREF(limit);
+    PyObject *one = PyLong_FromLong(1);
+    PyObject *shift128 = PyLong_FromLong(128);
+    PyObject *limit = (one && shift128) ? PyNumber_Lshift(one, shift128) : NULL;
+    Py_XDECREF(one);
+    Py_XDECREF(shift128);
+    if (!zero || !limit) {
+        Py_XDECREF(zero);
+        Py_XDECREF(limit);
         return 0;
     }
+    int lt = PyObject_RichCompareBool(value, zero, Py_LT);
+    int ge = PyObject_RichCompareBool(value, limit, Py_GE);
     Py_DECREF(zero);
     Py_DECREF(limit);
+    if (lt < 0 || ge < 0) return 0;   /* comparison raised */
+    if (lt || ge) {
+        PyErr_SetString(PyExc_ValueError, "bit pattern must be a 128-bit unsigned integer (0 <= n < 2**128)");
+        return 0;
+    }
 
+    /* Split into hi/lo 64-bit dwords. */
     PyObject *mask64 = PyLong_FromUnsignedLongLong(0xFFFFFFFFFFFFFFFFULL);
-    PyObject *lo_val = PyNumber_And(value, mask64);
-    PyObject *hi_val = PyNumber_Rshift(value, PyLong_FromLong(64));
-    PyObject *hi_masked = PyNumber_And(hi_val, mask64);
-    
+    PyObject *shift64 = PyLong_FromLong(64);
+    PyObject *lo_val = mask64 ? PyNumber_And(value, mask64) : NULL;
+    PyObject *hi_shifted = shift64 ? PyNumber_Rshift(value, shift64) : NULL;
+    PyObject *hi_val = (hi_shifted && mask64) ? PyNumber_And(hi_shifted, mask64) : NULL;
+    Py_XDECREF(mask64);
+    Py_XDECREF(shift64);
+    Py_XDECREF(hi_shifted);
+    if (!lo_val || !hi_val) {
+        Py_XDECREF(lo_val);
+        Py_XDECREF(hi_val);
+        return 0;
+    }
     unsigned long long lo = PyLong_AsUnsignedLongLong(lo_val);
-    unsigned long long hi = PyLong_AsUnsignedLongLong(hi_masked);
-    
-    Py_DECREF(mask64);
+    unsigned long long hi = PyLong_AsUnsignedLongLong(hi_val);
     Py_DECREF(lo_val);
     Py_DECREF(hi_val);
-    Py_DECREF(hi_masked);
-    
+    if (PyErr_Occurred()) return 0;
+
     out->dw0 = (int64_t)lo;
     out->dw1 = (int64_t)hi;
     return 1;
@@ -215,12 +235,14 @@ static PyObject *_u128_to_int(U128 u) {
     uint64_t hi = (uint64_t)u.dw1;
     PyObject *hi_val = PyLong_FromUnsignedLongLong(hi);
     PyObject *lo_val = PyLong_FromUnsignedLongLong(lo);
-    PyObject *shifted = PyNumber_Lshift(hi_val, PyLong_FromLong(64));
-    PyObject *res = PyNumber_Or(shifted, lo_val);
-    Py_DECREF(hi_val);
-    Py_DECREF(lo_val);
-    Py_DECREF(shifted);
-    return res;
+    PyObject *shift64 = PyLong_FromLong(64);
+    PyObject *shifted = (hi_val && shift64) ? PyNumber_Lshift(hi_val, shift64) : NULL;
+    PyObject *res = (shifted && lo_val) ? PyNumber_Or(shifted, lo_val) : NULL;
+    Py_XDECREF(hi_val);
+    Py_XDECREF(lo_val);
+    Py_XDECREF(shift64);
+    Py_XDECREF(shifted);
+    return res;   /* NULL with error set on any failure */
 }
 
 /* Decimal128 class slots */
@@ -1319,17 +1341,21 @@ static void LocalContext_dealloc(LocalContextObject *self) {
 }
 
 static PyObject *LocalContext_enter(LocalContextObject *self, PyObject *Py_UNUSED(ignored)) {
-    if (decimal128_setcontext(NULL, self->new_ctx) == NULL) {
+    PyObject *r = decimal128_setcontext(NULL, self->new_ctx);
+    if (r == NULL) {
         return NULL;
     }
+    Py_DECREF(r);   /* setcontext returns a new ref to Py_None */
     Py_INCREF(self->new_ctx);
     return self->new_ctx;
 }
 
 static PyObject *LocalContext_exit(LocalContextObject *self, PyObject *args) {
-    if (decimal128_setcontext(NULL, self->old_ctx) == NULL) {
+    PyObject *r = decimal128_setcontext(NULL, self->old_ctx);
+    if (r == NULL) {
         return NULL;
     }
+    Py_DECREF(r);   /* setcontext returns a new ref to Py_None */
     Py_RETURN_FALSE;
 }
 
