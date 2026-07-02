@@ -6,6 +6,7 @@
 #define PY_SSIZE_T_CLEAN
 #define Py_LIMITED_API 0x03090000
 #include <Python.h>
+#include <limits.h>
 #include "decimal128.h"
 
 /* Exceptions */
@@ -472,12 +473,25 @@ static PyObject *Decimal128_logb(Decimal128Object *self, PyObject *Py_UNUSED(ign
     return _wrap(d128_logB(self->_v, NULL));
 }
 
+/* Saturating narrow of a 64-bit integer exponent/degree to the core's `int`
+ * parameter. PyLong_AsLong already rejects |value| > LONG_MAX; the remaining
+ * (INT_MAX, LONG_MAX] band would otherwise wrap on the `(int)` cast, silently
+ * flipping a large exponent's sign (e.g. 3e9 -> -1.29e9, overflow -> underflow).
+ * Clamping to INT_MIN/INT_MAX keeps the sign so the op overflows/underflows
+ * correctly -- the core further clamps where needed (scaleB caps the delta to
+ * +/-100000). (ADV-02) */
+static inline int _sat_int(long n) {
+    if (n > INT_MAX) return INT_MAX;
+    if (n < INT_MIN) return INT_MIN;
+    return (int)n;
+}
+
 static PyObject *Decimal128_scaleb(Decimal128Object *self, PyObject *args) {
     PyObject *n_obj;
     if (!PyArg_ParseTuple(args, "O", &n_obj)) return NULL;
     long n = PyLong_AsLong(n_obj);
     if (PyErr_Occurred()) return NULL;
-    return _wrap(d128_scaleB(self->_v, (int)n, NULL));
+    return _wrap(d128_scaleB(self->_v, _sat_int(n), NULL));
 }
 
 static PyObject *Decimal128_strip_trailing_zeros(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
@@ -496,7 +510,7 @@ static PyObject *Decimal128_pown(Decimal128Object *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O", &n_obj)) return NULL;
     long n = PyLong_AsLong(n_obj);
     if (PyErr_Occurred()) return NULL;
-    return _wrap(d128_pown_tte(self->_v, (int)n));
+    return _wrap(d128_pown_tte(self->_v, _sat_int(n)));
 }
 
 static PyObject *Decimal128_rootn(Decimal128Object *self, PyObject *args) {
@@ -504,7 +518,7 @@ static PyObject *Decimal128_rootn(Decimal128Object *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O", &n_obj)) return NULL;
     long n = PyLong_AsLong(n_obj);
     if (PyErr_Occurred()) return NULL;
-    return _wrap(d128_rootn_tte(self->_v, (int)n));
+    return _wrap(d128_rootn_tte(self->_v, _sat_int(n)));
 }
 
 static PyObject *Decimal128_compound(Decimal128Object *self, PyObject *args) {
@@ -512,7 +526,7 @@ static PyObject *Decimal128_compound(Decimal128Object *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O", &n_obj)) return NULL;
     long n = PyLong_AsLong(n_obj);
     if (PyErr_Occurred()) return NULL;
-    return _wrap(d128_compound_tte(self->_v, (int)n));
+    return _wrap(d128_compound_tte(self->_v, _sat_int(n)));
 }
 static PyObject *Decimal128_pow_slot(Decimal128Object *self, PyObject *other, PyObject *modulo) {
     if (modulo != Py_None) {
@@ -524,7 +538,7 @@ static PyObject *Decimal128_pow_slot(Decimal128Object *self, PyObject *other, Py
     if (PyLong_Check(other)) {
         long n = PyLong_AsLong(other);
         if (PyErr_Occurred()) return NULL;
-        return _wrap(d128_pown_tte(self->_v, (int)n));
+        return _wrap(d128_pown_tte(self->_v, _sat_int(n)));
     }
     Py_RETURN_NOTIMPLEMENTED;
 }
@@ -1095,7 +1109,7 @@ static PyObject *DecimalContext_scaleb(DecimalContextObject *self, PyObject *arg
     if (PyErr_Occurred()) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    D128 r = d128_scaleB(av, (int)n, &c);
+    D128 r = d128_scaleB(av, _sat_int(n), &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
@@ -1120,7 +1134,7 @@ static PyObject *DecimalContext_pown(DecimalContextObject *self, PyObject *args)
     if (PyErr_Occurred()) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    D128 r = d128_pown_ctx(av, (int)n, &c);
+    D128 r = d128_pown_ctx(av, _sat_int(n), &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
@@ -1139,7 +1153,7 @@ static PyObject *DecimalContext_rootn(DecimalContextObject *self, PyObject *args
     if (PyErr_Occurred()) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    D128 r = d128_rootn_ctx(av, (int)n, &c);
+    D128 r = d128_rootn_ctx(av, _sat_int(n), &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
@@ -1158,7 +1172,7 @@ static PyObject *DecimalContext_compound(DecimalContextObject *self, PyObject *a
     if (PyErr_Occurred()) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    D128 r = d128_compound_ctx(av, (int)n, &c);
+    D128 r = d128_compound_ctx(av, _sat_int(n), &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
