@@ -4,8 +4,8 @@
  */
 
 #define PY_SSIZE_T_CLEAN
+#define Py_LIMITED_API 0x03080000
 #include <Python.h>
-#include <structmember.h>
 #include "decimal128.h"
 
 /* Exceptions */
@@ -17,9 +17,9 @@ static PyObject *Underflow = NULL;
 static PyObject *Inexact = NULL;
 
 /* Classes / Types */
-static PyTypeObject Decimal128Type;
-static PyTypeObject DecimalContextType;
-static PyTypeObject LocalContextType;
+static PyObject *Decimal128Type = NULL;
+static PyObject *DecimalContextType = NULL;
+static PyObject *LocalContextType = NULL;
 
 static PyObject *RoundingClass = NULL;
 static PyObject *DecimalFlagsClass = NULL;
@@ -63,9 +63,9 @@ static inline Decimal128Object *Decimal128_alloc_from_freelist(void) {
         self = freelist_head;
         freelist_head = self->next;
         freelist_size--;
-        _Py_NewReference((PyObject *)self);
+        Py_INCREF(self);
     } else {
-        self = PyObject_New(Decimal128Object, &Decimal128Type);
+        self = (Decimal128Object *)PyType_GenericAlloc((PyTypeObject *)Decimal128Type, 0);
     }
     return self;
 }
@@ -76,7 +76,7 @@ static inline void Decimal128_dealloc(Decimal128Object *self) {
         freelist_head = self;
         freelist_size++;
     } else {
-        PyObject_Del(self);
+        PyObject_Free(self);
     }
 }
 
@@ -89,11 +89,11 @@ static inline PyObject *_wrap(D128 v) {
 }
 
 static inline int _vof(PyObject *obj, D128 *out) {
-    if (Py_IS_TYPE(obj, &Decimal128Type)) {
+    if (Py_IS_TYPE(obj, (PyTypeObject *)Decimal128Type)) {
         *out = ((Decimal128Object *)obj)->_v;
         return 1;
     }
-    PyErr_Format(PyExc_TypeError, "expected Decimal128 operand, got %s", Py_TYPE(obj)->tp_name);
+    PyErr_Format(PyExc_TypeError, "expected Decimal128 operand, got %T", obj);
     return 0;
 }
 
@@ -124,16 +124,12 @@ static int _raise_traps(int trapped) {
 /* Helper to set and get contexts (renamed to avoid conflict with standard ucontext getcontext/setcontext) */
 static PyObject *decimal128_setcontext(PyObject *self, PyObject *ctx);
 
-/* Returns a BORROWED reference to the current thread's context. Guaranteed
- * non-NULL: on any transient failure it clears the error and falls back to the
- * process-wide default_context. Callers (getcontext, LocalContext_init) INCREF
- * the result unconditionally, so returning NULL here would crash. */
 static PyObject *get_current_context(void) {
     if (!threading_local_ctx) return default_context;
     PyObject *ctx = PyObject_GetAttrString(threading_local_ctx, "context");
     if (!ctx) {
         PyErr_Clear();
-        PyObject *new_ctx = PyObject_New(DecimalContextObject, &DecimalContextType);
+        PyObject *new_ctx = PyType_GenericAlloc((PyTypeObject *)DecimalContextType, 0);
         if (new_ctx) {
             ((DecimalContextObject *)new_ctx)->rounding = 0;
             ((DecimalContextObject *)new_ctx)->flags = 0;
@@ -143,14 +139,15 @@ static PyObject *get_current_context(void) {
             }
             Py_DECREF(new_ctx);
             ctx = PyObject_GetAttrString(threading_local_ctx, "context");
-            if (!ctx) PyErr_Clear();
+        } else {
+            ctx = default_context;
+            Py_INCREF(ctx);
         }
     }
     if (ctx) {
-        Py_DECREF(ctx);   /* return borrowed; the threading.local holds the strong ref */
-        return ctx;
+        Py_DECREF(ctx);
     }
-    return default_context;  /* last-resort borrowed fallback, never NULL */
+    return ctx;
 }
 
 static PyObject *decimal128_getcontext(PyObject *self, PyObject *Py_UNUSED(ignored)) {
@@ -160,7 +157,7 @@ static PyObject *decimal128_getcontext(PyObject *self, PyObject *Py_UNUSED(ignor
 }
 
 static PyObject *decimal128_setcontext(PyObject *self, PyObject *ctx) {
-    if (!Py_IS_TYPE(ctx, &DecimalContextType)) {
+    if (!Py_IS_TYPE(ctx, (PyTypeObject *)DecimalContextType)) {
         PyErr_SetString(PyExc_TypeError, "expected DecimalContext");
         return NULL;
     }
@@ -172,63 +169,37 @@ static PyObject *decimal128_setcontext(PyObject *self, PyObject *ctx) {
     Py_RETURN_NONE;
 }
 
-/* 128-bit patterns <-> Python int.
- * These went through Python int objects with several leaked temporaries and no
- * NULL/error checks; every allocation is now owned and every failure path
- * returns cleanly. (The leaked temporaries were interned small ints, so the old
- * leak was inert -- but a latent bug the moment the constants changed.) */
+/* 128-bit patterns <-> Python int */
 static int _u128_from_int(PyObject *value, U128 *out) {
     memset(out, 0, sizeof(U128));
     if (!PyLong_Check(value) || PyBool_Check(value)) {
         PyErr_SetString(PyExc_TypeError, "bit pattern must be an int");
         return 0;
     }
-
-    /* Range check: 0 <= value < 2**128. */
-    PyObject *shift = PyLong_FromLong(128);
-    PyObject *one = PyLong_FromLong(1);
     PyObject *zero = PyLong_FromLong(0);
-    if (!shift || !one || !zero) {
-        Py_XDECREF(shift); Py_XDECREF(one); Py_XDECREF(zero);
+    PyObject *limit = PyNumber_Lshift(PyLong_FromLong(1), PyLong_FromLong(128));
+    if (PyObject_RichCompareBool(value, zero, Py_LT) || PyObject_RichCompareBool(value, limit, Py_GE)) {
+        PyErr_SetString(PyExc_ValueError, "bit pattern must be a 128-bit unsigned integer (0 <= n < 2**128)");
+        Py_DECREF(zero);
+        Py_DECREF(limit);
         return 0;
     }
-    PyObject *limit = PyNumber_Lshift(one, shift);
-    Py_DECREF(one);
-    Py_DECREF(shift);
-    if (!limit) { Py_DECREF(zero); return 0; }
-    int lt0 = PyObject_RichCompareBool(value, zero, Py_LT);
-    int ge = (lt0 == 0) ? PyObject_RichCompareBool(value, limit, Py_GE) : 0;
     Py_DECREF(zero);
     Py_DECREF(limit);
-    if (lt0 < 0 || ge < 0) return 0;  /* comparison raised */
-    if (lt0 || ge) {
-        PyErr_SetString(PyExc_ValueError, "bit pattern must be a 128-bit unsigned integer (0 <= n < 2**128)");
-        return 0;
-    }
 
-    /* Split into hi/lo 64-bit dwords. */
     PyObject *mask64 = PyLong_FromUnsignedLongLong(0xFFFFFFFFFFFFFFFFULL);
-    PyObject *sixtyfour = PyLong_FromLong(64);
-    if (!mask64 || !sixtyfour) {
-        Py_XDECREF(mask64); Py_XDECREF(sixtyfour);
-        return 0;
-    }
     PyObject *lo_val = PyNumber_And(value, mask64);
-    PyObject *hi_shifted = PyNumber_Rshift(value, sixtyfour);
-    PyObject *hi_val = hi_shifted ? PyNumber_And(hi_shifted, mask64) : NULL;
-    Py_XDECREF(hi_shifted);
-    Py_DECREF(mask64);
-    Py_DECREF(sixtyfour);
-    if (!lo_val || !hi_val) {
-        Py_XDECREF(lo_val); Py_XDECREF(hi_val);
-        return 0;
-    }
+    PyObject *hi_val = PyNumber_Rshift(value, PyLong_FromLong(64));
+    PyObject *hi_masked = PyNumber_And(hi_val, mask64);
+    
     unsigned long long lo = PyLong_AsUnsignedLongLong(lo_val);
-    unsigned long long hi = PyLong_AsUnsignedLongLong(hi_val);
+    unsigned long long hi = PyLong_AsUnsignedLongLong(hi_masked);
+    
+    Py_DECREF(mask64);
     Py_DECREF(lo_val);
     Py_DECREF(hi_val);
-    if (PyErr_Occurred()) return 0;
-
+    Py_DECREF(hi_masked);
+    
     out->dw0 = (int64_t)lo;
     out->dw1 = (int64_t)hi;
     return 1;
@@ -238,20 +209,12 @@ static PyObject *_u128_to_int(U128 u) {
     uint64_t lo = (uint64_t)u.dw0;
     uint64_t hi = (uint64_t)u.dw1;
     PyObject *hi_val = PyLong_FromUnsignedLongLong(hi);
-    PyObject *sixtyfour = PyLong_FromLong(64);
-    if (!hi_val || !sixtyfour) {
-        Py_XDECREF(hi_val); Py_XDECREF(sixtyfour);
-        return NULL;
-    }
-    PyObject *shifted = PyNumber_Lshift(hi_val, sixtyfour);
-    Py_DECREF(hi_val);
-    Py_DECREF(sixtyfour);
-    if (!shifted) return NULL;
     PyObject *lo_val = PyLong_FromUnsignedLongLong(lo);
-    if (!lo_val) { Py_DECREF(shifted); return NULL; }
+    PyObject *shifted = PyNumber_Lshift(hi_val, PyLong_FromLong(64));
     PyObject *res = PyNumber_Or(shifted, lo_val);
-    Py_DECREF(shifted);
+    Py_DECREF(hi_val);
     Py_DECREF(lo_val);
+    Py_DECREF(shifted);
     return res;
 }
 
@@ -298,7 +261,7 @@ static int Decimal128_init(Decimal128Object *self, PyObject *args, PyObject *kwd
         }
         return 0;
     } else {
-        PyErr_Format(PyExc_TypeError, "Decimal128() argument must be str or int, not %s", Py_TYPE(value)->tp_name);
+        PyErr_Format(PyExc_TypeError, "Decimal128() argument must be str or int, not %T", value);
         return -1;
     }
 }
@@ -337,7 +300,7 @@ static PyObject *Decimal128_format(Decimal128Object *self, PyObject *args) {
 
 /* Arithmetic slots */
 static PyObject *Decimal128_add(PyObject *v, PyObject *w) {
-    if (!Py_IS_TYPE(v, &Decimal128Type) || !Py_IS_TYPE(w, &Decimal128Type)) {
+    if (!Py_IS_TYPE(v, (PyTypeObject *)Decimal128Type) || !Py_IS_TYPE(w, (PyTypeObject *)Decimal128Type)) {
         Py_RETURN_NOTIMPLEMENTED;
     }
     D128 res_v = d128_add_tte(((Decimal128Object *)v)->_v, ((Decimal128Object *)w)->_v);
@@ -345,7 +308,7 @@ static PyObject *Decimal128_add(PyObject *v, PyObject *w) {
 }
 
 static PyObject *Decimal128_sub(PyObject *v, PyObject *w) {
-    if (!Py_IS_TYPE(v, &Decimal128Type) || !Py_IS_TYPE(w, &Decimal128Type)) {
+    if (!Py_IS_TYPE(v, (PyTypeObject *)Decimal128Type) || !Py_IS_TYPE(w, (PyTypeObject *)Decimal128Type)) {
         Py_RETURN_NOTIMPLEMENTED;
     }
     D128 res_v = d128_subtract_tte(((Decimal128Object *)v)->_v, ((Decimal128Object *)w)->_v);
@@ -353,7 +316,7 @@ static PyObject *Decimal128_sub(PyObject *v, PyObject *w) {
 }
 
 static PyObject *Decimal128_mul(PyObject *v, PyObject *w) {
-    if (!Py_IS_TYPE(v, &Decimal128Type) || !Py_IS_TYPE(w, &Decimal128Type)) {
+    if (!Py_IS_TYPE(v, (PyTypeObject *)Decimal128Type) || !Py_IS_TYPE(w, (PyTypeObject *)Decimal128Type)) {
         Py_RETURN_NOTIMPLEMENTED;
     }
     D128 res_v = d128_multiply_tte(((Decimal128Object *)v)->_v, ((Decimal128Object *)w)->_v);
@@ -361,7 +324,7 @@ static PyObject *Decimal128_mul(PyObject *v, PyObject *w) {
 }
 
 static PyObject *Decimal128_div(PyObject *v, PyObject *w) {
-    if (!Py_IS_TYPE(v, &Decimal128Type) || !Py_IS_TYPE(w, &Decimal128Type)) {
+    if (!Py_IS_TYPE(v, (PyTypeObject *)Decimal128Type) || !Py_IS_TYPE(w, (PyTypeObject *)Decimal128Type)) {
         Py_RETURN_NOTIMPLEMENTED;
     }
     D128 res_v = d128_divide_tte(((Decimal128Object *)v)->_v, ((Decimal128Object *)w)->_v);
@@ -382,7 +345,7 @@ static PyObject *Decimal128_abs_slot(Decimal128Object *self, PyObject *Py_UNUSED
 }
 
 static PyObject *Decimal128_richcmp(PyObject *v, PyObject *w, int op) {
-    if (!Py_IS_TYPE(v, &Decimal128Type) || !Py_IS_TYPE(w, &Decimal128Type)) {
+    if (!Py_IS_TYPE(v, (PyTypeObject *)Decimal128Type) || !Py_IS_TYPE(w, (PyTypeObject *)Decimal128Type)) {
         Py_RETURN_NOTIMPLEMENTED;
     }
     D128 a = ((Decimal128Object *)v)->_v;
@@ -543,12 +506,11 @@ static PyObject *Decimal128_compound(Decimal128Object *self, PyObject *args) {
     if (PyErr_Occurred()) return NULL;
     return _wrap(d128_compound_tte(self->_v, (int)n));
 }
-
 static PyObject *Decimal128_pow_slot(Decimal128Object *self, PyObject *other, PyObject *modulo) {
     if (modulo != Py_None) {
         Py_RETURN_NOTIMPLEMENTED;
     }
-    if (Py_IS_TYPE(other, &Decimal128Type)) {
+    if (Py_IS_TYPE(other, (PyTypeObject *)Decimal128Type)) {
         return _wrap(d128_pow_tte(self->_v, ((Decimal128Object *)other)->_v));
     }
     if (PyLong_Check(other)) {
@@ -564,7 +526,7 @@ static PyObject *Decimal128_parse(PyObject *cls, PyObject *args) {
     PyObject *s_obj;
     if (!PyArg_ParseTuple(args, "O", &s_obj)) return NULL;
     if (!PyUnicode_Check(s_obj)) {
-        PyErr_Format(PyExc_TypeError, "parse() argument must be str, not %s", Py_TYPE(s_obj)->tp_name);
+        PyErr_Format(PyExc_TypeError, "parse() argument must be str, not %T", s_obj);
         return NULL;
     }
     PyObject *ascii = PyUnicode_AsASCIIString(s_obj);
@@ -583,7 +545,7 @@ static PyObject *Decimal128_parse_or_nan(PyObject *cls, PyObject *args) {
     PyObject *s_obj;
     if (!PyArg_ParseTuple(args, "O", &s_obj)) return NULL;
     if (!PyUnicode_Check(s_obj)) {
-        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %s", Py_TYPE(s_obj)->tp_name);
+        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %T", s_obj);
         return NULL;
     }
     PyObject *ascii = PyUnicode_AsASCIIString(s_obj);
@@ -806,38 +768,10 @@ static PyGetSetDef Decimal128_getset[] = {
     {NULL, NULL, NULL, NULL, NULL}
 };
 
-static PyNumberMethods Decimal128_as_number = {
-    .nb_add = Decimal128_add,
-    .nb_subtract = Decimal128_sub,
-    .nb_multiply = Decimal128_mul,
-    .nb_true_divide = Decimal128_div,
-    .nb_negative = (unaryfunc)Decimal128_neg,
-    .nb_positive = (unaryfunc)Decimal128_pos,
-    .nb_absolute = (unaryfunc)Decimal128_abs_slot,
-    .nb_power = (ternaryfunc)Decimal128_pow_slot,
-    .nb_int = (unaryfunc)Decimal128_int,
-};
-
-static PyTypeObject Decimal128Type = {
-    PyVarObject_HEAD_INIT(NULL, 0)
-    .tp_name = "decimal128._decimal128.Decimal128",
-    .tp_basicsize = sizeof(Decimal128Object),
-    .tp_itemsize = 0,
-    .tp_new = Decimal128_new,
-    .tp_init = (initproc)Decimal128_init,
-    .tp_dealloc = (destructor)Decimal128_dealloc,
-    .tp_repr = (reprfunc)Decimal128_repr,
-    .tp_str = (reprfunc)Decimal128_str,
-    .tp_flags = Py_TPFLAGS_DEFAULT,
-    .tp_as_number = &Decimal128_as_number,
-    .tp_richcompare = Decimal128_richcmp,
-    .tp_methods = Decimal128_methods,
-    .tp_getset = Decimal128_getset,
-};
 
 /* DecimalContext class slots */
 static PyObject *DecimalContext_new(PyTypeObject *type, PyObject *args, PyObject *kwds) {
-    DecimalContextObject *self = (DecimalContextObject *)type->tp_alloc(type, 0);
+    DecimalContextObject *self = (DecimalContextObject *)PyType_GenericAlloc(type, 0);
     if (self) {
         self->rounding = 0;
         self->flags = 0;
@@ -922,7 +856,7 @@ static PyObject *DecimalContext_clear_flags(DecimalContextObject *self, PyObject
 }
 
 static PyObject *DecimalContext_copy(DecimalContextObject *self, PyObject *Py_UNUSED(ignored)) {
-    DecimalContextObject *c = PyObject_New(DecimalContextObject, &DecimalContextType);
+    DecimalContextObject *c = (DecimalContextObject *)PyType_GenericAlloc((PyTypeObject *)DecimalContextType, 0);
     if (!c) return NULL;
     c->rounding = self->rounding;
     c->flags = self->flags;
@@ -1241,7 +1175,7 @@ static PyObject *DecimalContext_parse_or_nan(DecimalContextObject *self, PyObjec
     PyObject *s_obj;
     if (!PyArg_ParseTuple(args, "O", &s_obj)) return NULL;
     if (!PyUnicode_Check(s_obj)) {
-        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %s", Py_TYPE(s_obj)->tp_name);
+        PyErr_Format(PyExc_TypeError, "parse_or_nan() argument must be str, not %T", s_obj);
         return NULL;
     }
     PyObject *ascii = PyUnicode_AsASCIIString(s_obj);
@@ -1305,21 +1239,10 @@ static PyMethodDef DecimalContext_methods[] = {
     {NULL, NULL, 0, NULL}
 };
 
-static PyTypeObject DecimalContextType = {
-    PyVarObject_HEAD_INIT(NULL, 0)
-    .tp_name = "decimal128._decimal128.DecimalContext",
-    .tp_basicsize = sizeof(DecimalContextObject),
-    .tp_new = DecimalContext_new,
-    .tp_init = (initproc)DecimalContext_init,
-    .tp_repr = (reprfunc)DecimalContext_repr,
-    .tp_flags = Py_TPFLAGS_DEFAULT,
-    .tp_methods = DecimalContext_methods,
-    .tp_getset = DecimalContext_getset,
-};
 
 /* localcontext class slots */
 static PyObject *LocalContext_new(PyTypeObject *type, PyObject *args, PyObject *kwds) {
-    LocalContextObject *self = (LocalContextObject *)type->tp_alloc(type, 0);
+    LocalContextObject *self = (LocalContextObject *)PyType_GenericAlloc(type, 0);
     if (self) {
         self->old_ctx = NULL;
         self->new_ctx = NULL;
@@ -1339,14 +1262,14 @@ static int LocalContext_init(LocalContextObject *self, PyObject *args, PyObject 
     PyObject *new_c;
     if (ctx == Py_None) {
         DecimalContextObject *old_dc = (DecimalContextObject *)old;
-        DecimalContextObject *new_dc = PyObject_New(DecimalContextObject, &DecimalContextType);
+        DecimalContextObject *new_dc = (DecimalContextObject *)PyType_GenericAlloc((PyTypeObject *)DecimalContextType, 0);
         if (!new_dc) return -1;
         new_dc->rounding = old_dc->rounding;
         new_dc->flags = old_dc->flags;
         new_dc->traps = old_dc->traps;
         new_c = (PyObject *)new_dc;
     } else {
-        if (!Py_IS_TYPE(ctx, &DecimalContextType)) {
+        if (!Py_IS_TYPE(ctx, (PyTypeObject *)DecimalContextType)) {
             PyErr_SetString(PyExc_TypeError, "expected DecimalContext");
             return -1;
         }
@@ -1360,7 +1283,7 @@ static int LocalContext_init(LocalContextObject *self, PyObject *args, PyObject 
 static void LocalContext_dealloc(LocalContextObject *self) {
     Py_XDECREF(self->old_ctx);
     Py_XDECREF(self->new_ctx);
-    Py_TYPE(self)->tp_free((PyObject *)self);
+    PyObject_Free(self);
 }
 
 static PyObject *LocalContext_enter(LocalContextObject *self, PyObject *Py_UNUSED(ignored)) {
@@ -1384,16 +1307,6 @@ static PyMethodDef LocalContext_methods[] = {
     {NULL, NULL, 0, NULL}
 };
 
-static PyTypeObject LocalContextType = {
-    PyVarObject_HEAD_INIT(NULL, 0)
-    .tp_name = "decimal128._decimal128.localcontext",
-    .tp_basicsize = sizeof(LocalContextObject),
-    .tp_new = LocalContext_new,
-    .tp_init = (initproc)LocalContext_init,
-    .tp_dealloc = (destructor)LocalContext_dealloc,
-    .tp_flags = Py_TPFLAGS_DEFAULT,
-    .tp_methods = LocalContext_methods,
-};
 
 /* Finance helper */
 static D128 *_to_d128_array(PyObject *cash_flows, int *count_out) {
@@ -1496,20 +1409,18 @@ static PyObject *Finance_amortization_schedule(PyObject *self, PyObject *args) {
         PyObject *row = PyObject_CallFunction(AmortizationRowClass, "iOOOO",
                                              rows[i].period, payment_obj, interest_obj,
                                              principal_paid_obj, balance_obj);
-        /* _wrap()/PyLong_FromLong() above may be NULL under OOM; CallFunction
-         * then fails cleanly, but the cleanup must tolerate NULLs. */
-        Py_XDECREF(period_obj);
-        Py_XDECREF(payment_obj);
-        Py_XDECREF(interest_obj);
-        Py_XDECREF(principal_paid_obj);
-        Py_XDECREF(balance_obj);
-
+        Py_DECREF(period_obj);
+        Py_DECREF(payment_obj);
+        Py_DECREF(interest_obj);
+        Py_DECREF(principal_paid_obj);
+        Py_DECREF(balance_obj);
+        
         if (!row) {
             Py_DECREF(list);
             free(rows);
             return NULL;
         }
-        PyList_SET_ITEM(list, i, row);
+        PyList_SetItem(list, i, row);
     }
     free(rows);
     return list;
@@ -1663,17 +1574,73 @@ static PyMethodDef module_methods[] = {
     {NULL, NULL, 0, NULL}
 };
 
+/* Slots and specs for dynamic type initialization (Limited API compliant) */
+static PyType_Slot Decimal128_slots[] = {
+    {Py_tp_new, Decimal128_new},
+    {Py_tp_init, Decimal128_init},
+    {Py_tp_dealloc, Decimal128_dealloc},
+    {Py_tp_repr, Decimal128_repr},
+    {Py_tp_str, Decimal128_str},
+    {Py_tp_methods, Decimal128_methods},
+    {Py_tp_getset, Decimal128_getset},
+    {Py_tp_richcompare, Decimal128_richcmp},
+    {Py_nb_add, Decimal128_add},
+    {Py_nb_subtract, Decimal128_sub},
+    {Py_nb_multiply, Decimal128_mul},
+    {Py_nb_true_divide, Decimal128_div},
+    {Py_nb_negative, Decimal128_neg},
+    {Py_nb_positive, Decimal128_pos},
+    {Py_nb_absolute, Decimal128_abs_slot},
+    {Py_nb_power, Decimal128_pow_slot},
+    {Py_nb_int, Decimal128_int},
+    {0, NULL}
+};
+
+static PyType_Spec Decimal128_spec = {
+    "decimal128._decimal128.Decimal128",
+    sizeof(Decimal128Object),
+    0,
+    Py_TPFLAGS_DEFAULT,
+    Decimal128_slots
+};
+
+static PyType_Slot DecimalContext_slots[] = {
+    {Py_tp_new, DecimalContext_new},
+    {Py_tp_init, DecimalContext_init},
+    {Py_tp_repr, DecimalContext_repr},
+    {Py_tp_methods, DecimalContext_methods},
+    {Py_tp_getset, DecimalContext_getset},
+    {0, NULL}
+};
+
+static PyType_Spec DecimalContext_spec = {
+    "decimal128._decimal128.DecimalContext",
+    sizeof(DecimalContextObject),
+    0,
+    Py_TPFLAGS_DEFAULT,
+    DecimalContext_slots
+};
+
+static PyType_Slot LocalContext_slots[] = {
+    {Py_tp_new, LocalContext_new},
+    {Py_tp_init, LocalContext_init},
+    {Py_tp_dealloc, LocalContext_dealloc},
+    {Py_tp_methods, LocalContext_methods},
+    {0, NULL}
+};
+
+static PyType_Spec LocalContext_spec = {
+    "decimal128._decimal128.localcontext",
+    sizeof(LocalContextObject),
+    0,
+    Py_TPFLAGS_DEFAULT,
+    LocalContext_slots
+};
+
 /* Module definition */
 static struct PyModuleDef _decimal128_module_def = {
     PyModuleDef_HEAD_INIT
 };
-
-/* Import-time guard. A NULL here is almost never "out of memory" -- these calls
- * run Python (enum/namedtuple construction, attribute lookups) and return NULL
- * with an exception set (including KeyboardInterrupt during import). Fail the
- * import cleanly with the error propagating, instead of storing a NULL in a
- * static and crashing at runtime the first time it is used. */
-#define INIT_NEED(x) do { if ((x) == NULL) return NULL; } while (0)
 
 PyMODINIT_FUNC PyInit__decimal128(void) {
     PyObject *m;
@@ -1683,21 +1650,22 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     _decimal128_module_def.m_size = -1;
     _decimal128_module_def.m_methods = module_methods;
 
-    if (PyType_Ready(&Decimal128Type) < 0) return NULL;
-    if (PyType_Ready(&DecimalContextType) < 0) return NULL;
-    if (PyType_Ready(&LocalContextType) < 0) return NULL;
-
     m = PyModule_Create(&_decimal128_module_def);
     if (!m) return NULL;
+
+    Decimal128Type = PyType_FromSpec(&Decimal128_spec);
+    if (!Decimal128Type) return NULL;
+    DecimalContextType = PyType_FromSpec(&DecimalContext_spec);
+    if (!DecimalContextType) return NULL;
+    LocalContextType = PyType_FromSpec(&LocalContext_spec);
+    if (!LocalContextType) return NULL;
 
     /* Create enums dynamically */
     PyObject *enum_mod = PyImport_ImportModule("enum");
     if (!enum_mod) return NULL;
     PyObject *IntEnum = PyObject_GetAttrString(enum_mod, "IntEnum");
     PyObject *IntFlag = PyObject_GetAttrString(enum_mod, "IntFlag");
-    INIT_NEED(IntEnum);
-    INIT_NEED(IntFlag);
-
+    
     /* Rounding enum */
     PyObject *rounding_dict = PyDict_New();
     PyDict_SetItemString(rounding_dict, "TO_NEAREST_OR_EVEN", PyLong_FromLong(0));
@@ -1709,7 +1677,6 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     RoundingClass = PyObject_CallObject(IntEnum, rounding_args);
     Py_DECREF(rounding_dict);
     Py_DECREF(rounding_args);
-    INIT_NEED(RoundingClass);
     PyModule_AddObject(m, "Rounding", RoundingClass);
 
     /* DecimalFlags enum */
@@ -1723,7 +1690,6 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     DecimalFlagsClass = PyObject_CallObject(IntFlag, flags_args);
     Py_DECREF(flags_dict);
     Py_DECREF(flags_args);
-    INIT_NEED(DecimalFlagsClass);
     PyModule_AddObject(m, "DecimalFlags", DecimalFlagsClass);
 
     /* DecimalComparison enum */
@@ -1736,7 +1702,6 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     DecimalComparisonClass = PyObject_CallObject(IntEnum, cmp_args);
     Py_DECREF(cmp_dict);
     Py_DECREF(cmp_args);
-    INIT_NEED(DecimalComparisonClass);
     PyModule_AddObject(m, "DecimalComparison", DecimalComparisonClass);
 
     /* IEEEClass enum */
@@ -1755,7 +1720,6 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     IEEEClassClass = PyObject_CallObject(IntEnum, ieee_args);
     Py_DECREF(ieee_dict);
     Py_DECREF(ieee_args);
-    INIT_NEED(IEEEClassClass);
     PyModule_AddObject(m, "IEEEClass", IEEEClassClass);
 
     /* DecimalStyle enum */
@@ -1768,7 +1732,6 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     DecimalStyleClass = PyObject_CallObject(IntEnum, style_args);
     Py_DECREF(style_dict);
     Py_DECREF(style_args);
-    INIT_NEED(DecimalStyleClass);
     PyModule_AddObject(m, "DecimalStyle", DecimalStyleClass);
 
     Py_DECREF(enum_mod);
@@ -1779,7 +1742,6 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     PyObject *collections_mod = PyImport_ImportModule("collections");
     if (!collections_mod) return NULL;
     PyObject *namedtuple_func = PyObject_GetAttrString(collections_mod, "namedtuple");
-    INIT_NEED(namedtuple_func);  /* else the unconditional Py_DECREF below is Py_DECREF(NULL) */
     PyObject *fields_list = PyList_New(5);
     PyList_SetItem(fields_list, 0, PyUnicode_FromString("period"));
     PyList_SetItem(fields_list, 1, PyUnicode_FromString("payment"));
@@ -1792,7 +1754,6 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     Py_DECREF(namedtuple_func);
     Py_DECREF(fields_list);
     Py_DECREF(nt_args);
-    INIT_NEED(AmortizationRowClass);
     PyModule_AddObject(m, "AmortizationRow", AmortizationRowClass);
 
     /* Exceptions */
@@ -1828,16 +1789,15 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     PyObject *FinanceClass = PyObject_CallObject((PyObject *)&PyType_Type, finance_type_args);
     Py_DECREF(finance_dict);
     Py_DECREF(finance_type_args);
-    INIT_NEED(FinanceClass);
     PyModule_AddObject(m, "Finance", FinanceClass);
 
     /* Add types to module */
-    Py_INCREF(&Decimal128Type);
-    PyModule_AddObject(m, "Decimal128", (PyObject *)&Decimal128Type);
-    Py_INCREF(&DecimalContextType);
-    PyModule_AddObject(m, "DecimalContext", (PyObject *)&DecimalContextType);
-    Py_INCREF(&LocalContextType);
-    PyModule_AddObject(m, "localcontext", (PyObject *)&LocalContextType);
+    Py_INCREF(Decimal128Type);
+    PyModule_AddObject(m, "Decimal128", Decimal128Type);
+    Py_INCREF(DecimalContextType);
+    PyModule_AddObject(m, "DecimalContext", DecimalContextType);
+    Py_INCREF(LocalContextType);
+    PyModule_AddObject(m, "localcontext", LocalContextType);
 
     /* Initialize threading.local */
     PyObject *threading_mod = PyImport_ImportModule("threading");
@@ -1850,14 +1810,13 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
         Py_DECREF(threading_mod);
     }
 
-    /* Initialize default context. Fatal if it fails: get_current_context() falls
-     * back to it and dereferences it, so a NULL here would crash at runtime far
-     * from this point rather than failing the import. */
-    default_context = PyObject_New(DecimalContextObject, &DecimalContextType);
-    INIT_NEED(default_context);
-    ((DecimalContextObject *)default_context)->rounding = 0;
-    ((DecimalContextObject *)default_context)->flags = 0;
-    ((DecimalContextObject *)default_context)->traps = (1 << 0) | (1 << 1) | (1 << 2);
+    /* Initialize default context */
+    default_context = PyType_GenericAlloc((PyTypeObject *)DecimalContextType, 0);
+    if (default_context) {
+        ((DecimalContextObject *)default_context)->rounding = 0;
+        ((DecimalContextObject *)default_context)->flags = 0;
+        ((DecimalContextObject *)default_context)->traps = (1 << 0) | (1 << 1) | (1 << 2);
+    }
 
     return m;
 }

@@ -52,10 +52,11 @@ ext = Extension(
         os.path.join("src", "decimal128", "_decimal128.c"),
     ] + c_sources,
     include_dirs=["src/decimal128", core_inc, prim_inc],
-    define_macros=[("VERIFY_ENABLED", "0")],
+    define_macros=[("VERIFY_ENABLED", "0"), ("Py_LIMITED_API", "0x03080000")],
     extra_compile_args=extra_compile_args,
     extra_link_args=extra_link_args,
     libraries=["m"],  # U256Sqrt uses sqrt()
+    py_limited_api=True,
 )
 
 setup(ext_modules=[ext])
