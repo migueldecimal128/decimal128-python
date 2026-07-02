@@ -145,15 +145,14 @@ static PyObject *get_current_context(void) {
             }
             Py_DECREF(new_ctx);
             ctx = PyObject_GetAttrString(threading_local_ctx, "context");
-        } else {
-            ctx = default_context;
-            Py_INCREF(ctx);
+            if (!ctx) PyErr_Clear();
         }
     }
     if (ctx) {
-        Py_DECREF(ctx);
+        Py_DECREF(ctx);   /* return borrowed; the container holds the strong ref */
+        return ctx;
     }
-    return ctx;
+    return default_context;  /* last-resort borrowed fallback -- never NULL */
 }
 
 static PyObject *decimal128_getcontext(PyObject *self, PyObject *Py_UNUSED(ignored)) {
@@ -1853,13 +1852,15 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
         Py_DECREF(threading_mod);
     }
 
-    /* Initialize default context */
+    /* Initialize default context. Fatal if it fails: get_current_context()
+     * falls back to it and returns it as a guaranteed-non-NULL borrowed ref, so
+     * a NULL here would crash at runtime far from import. Fail the import
+     * cleanly (the OOM error is already set) instead. */
     default_context = PyType_GenericAlloc((PyTypeObject *)DecimalContextType, 0);
-    if (default_context) {
-        ((DecimalContextObject *)default_context)->rounding = 0;
-        ((DecimalContextObject *)default_context)->flags = 0;
-        ((DecimalContextObject *)default_context)->traps = (1 << 0) | (1 << 1) | (1 << 2);
-    }
+    if (!default_context) return NULL;
+    ((DecimalContextObject *)default_context)->rounding = 0;
+    ((DecimalContextObject *)default_context)->flags = 0;
+    ((DecimalContextObject *)default_context)->traps = (1 << 0) | (1 << 1) | (1 << 2);
 
     return m;
 }
