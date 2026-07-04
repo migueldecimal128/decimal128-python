@@ -22,7 +22,10 @@ def main():
     ctx_half_even = DecimalContext(rounding=Rounding.TO_NEAREST_OR_EVEN)
     ctx_toward_zero = DecimalContext(rounding=Rounding.TOWARD_ZERO)
 
-    filein = "telco.testb"
+    # Default input: the 1e6 primary workload from the decimal128-resources
+    # submodule, resolved relative to this source file (cwd-independent).
+    _resources = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources")
+    filein = os.path.join(_resources, "telco", "expon180.1e6b")
     fileou = "telco.outpy"
     calc = True
     tax = True

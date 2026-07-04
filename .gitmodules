@@ -1,3 +1,6 @@
 [submodule "vendor/decimal128-c"]
 	path = vendor/decimal128-c
 	url = git@github.com:migueldecimal128/decimal128-c.git
+[submodule "resources"]
+	path = resources
+	url = https://github.com/migueldecimal128/decimal128-resources.git
