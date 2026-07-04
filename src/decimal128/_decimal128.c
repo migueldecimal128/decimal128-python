@@ -620,21 +620,21 @@ STATIC_MINMAX(maximum_magnitude_number, d128_maximumMagnitudeNumber)
 static PyObject *Decimal128_from_bid(PyObject *cls, PyObject *pattern) {
     U128 u;
     if (!_u128_from_int(pattern, &u)) return NULL;
-    return _wrap(d128_fromBID(u));
+    return _wrap(d128_from_bid128(u));
 }
 
 static PyObject *Decimal128_from_dpd(PyObject *cls, PyObject *pattern) {
     U128 u;
     if (!_u128_from_int(pattern, &u)) return NULL;
-    return _wrap(d128_fromDPD(u));
+    return _wrap(d128_from_dpd128(u));
 }
 
 static PyObject *Decimal128_to_bid(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
-    return _u128_to_int(d128_toBID(self->_v));
+    return _u128_to_int(d128_to_bid128(self->_v));
 }
 
 static PyObject *Decimal128_to_dpd(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
-    return _u128_to_int(d128_toDPD(self->_v));
+    return _u128_to_int(d128_to_dpd128(self->_v));
 }
 
 static PyObject *Decimal128_to_string(Decimal128Object *self, PyObject *args) {
