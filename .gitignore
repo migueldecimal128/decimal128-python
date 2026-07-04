@@ -219,3 +219,6 @@ __marimo__/
 
 # decimal128: Cython-generated C (regenerated from .pyx at build time)
 src/decimal128/_decimal128.c
+
+# telco benchmark run output
+telco.out*
