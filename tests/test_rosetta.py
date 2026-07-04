@@ -12,9 +12,9 @@ import pytest
 from rosetta import wrapper
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RESOURCES = os.path.join(
-    os.path.dirname(HERE), "vendor", "decimal128-c", "rosetta", "Resources"
-)
+# The Rosetta corpora live once in the shared decimal128-resources submodule,
+# mounted at <repo>/resources (resources/rosetta), rather than duplicated per port.
+RESOURCES = os.path.join(os.path.dirname(HERE), "resources", "rosetta")
 
 PARITY = 46_507  # the cross-port public-API pass count
 
