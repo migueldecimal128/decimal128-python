@@ -471,15 +471,15 @@ static PyObject *Decimal128_quantum_exponent(Decimal128Object *self, PyObject *P
         PyErr_SetString(PyExc_ValueError, "quantum_exponent is undefined for non-finite values");
         return NULL;
     }
-    return PyLong_FromLong(d128_quantumInt(self->_v, NULL));
+    return PyLong_FromLong(d128_quantumInt_ctxnull(self->_v, NULL));
 }
 
 static PyObject *Decimal128_next_up(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
-    return _wrap(d128_nextUp(self->_v, NULL));
+    return _wrap(d128_nextUp_ctxnull(self->_v, NULL));
 }
 
 static PyObject *Decimal128_next_down(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
-    return _wrap(d128_nextDown(self->_v, NULL));
+    return _wrap(d128_nextDown_ctxnull(self->_v, NULL));
 }
 
 UNARY_OP_TTE(round_to_integral, d128_roundedToIntegral)
@@ -487,11 +487,11 @@ UNARY_OP_TTE(round_to_integral, d128_roundedToIntegral)
 static PyObject *Decimal128_quantize(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    return _wrap(d128_quantize(self->_v, ov, NULL));
+    return _wrap(d128_quantize_ctxnull(self->_v, ov, NULL));
 }
 
 static PyObject *Decimal128_logb(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
-    return _wrap(d128_logB(self->_v, NULL));
+    return _wrap(d128_logB_ctxnull(self->_v, NULL));
 }
 
 /* Saturating narrow of a 64-bit integer exponent/degree to the core's `int`
@@ -512,7 +512,7 @@ static PyObject *Decimal128_scaleb(Decimal128Object *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O", &n_obj)) return NULL;
     long n = PyLong_AsLong(n_obj);
     if (PyErr_Occurred()) return NULL;
-    return _wrap(d128_scaleB(self->_v, _sat_int(n), NULL));
+    return _wrap(d128_scaleB_ctxnull(self->_v, _sat_int(n), NULL));
 }
 
 static PyObject *Decimal128_strip_trailing_zeros(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
@@ -660,7 +660,7 @@ static PyObject *Decimal128_to_string(Decimal128Object *self, PyObject *args) {
 static PyObject *Decimal128_int(Decimal128Object *self) {
     Flags f = flags_make();
     Context c = context_make(2, &f); /* ROUND_TOWARD_ZERO */
-    int64_t r = d128_toInt64TowardZero(self->_v, &c);
+    int64_t r = d128_toInt64TowardZero_ctxnull(self->_v, &c);
     if (f.bits & 1) { /* invalidOperation */
         if (d128_isNAN(self->_v)) {
             PyErr_SetString(PyExc_ValueError, "cannot convert Decimal128 NaN to integer");
@@ -674,27 +674,27 @@ static PyObject *Decimal128_int(Decimal128Object *self) {
 
 /* Directed conversion helpers */
 static int64_t _toint_dispatch(int rnd, D128 x) {
-    if (rnd == 1) return d128_toInt64TiesToAway(x, NULL);
-    else if (rnd == 2) return d128_toInt64TowardZero(x, NULL);
-    else if (rnd == 3) return d128_toInt64TowardPositive(x, NULL);
-    else if (rnd == 4) return d128_toInt64TowardNegative(x, NULL);
-    else return d128_toInt64TiesToEven(x, NULL);
+    if (rnd == 1) return d128_toInt64TiesToAway_ctxnull(x, NULL);
+    else if (rnd == 2) return d128_toInt64TowardZero_ctxnull(x, NULL);
+    else if (rnd == 3) return d128_toInt64TowardPositive_ctxnull(x, NULL);
+    else if (rnd == 4) return d128_toInt64TowardNegative_ctxnull(x, NULL);
+    else return d128_toInt64TiesToEven_ctxnull(x, NULL);
 }
 
 static int64_t _toint_dispatch_ctx(int rnd, D128 x, Context *c) {
-    if (rnd == 1) return d128_toInt64TiesToAway(x, c);
-    else if (rnd == 2) return d128_toInt64TowardZero(x, c);
-    else if (rnd == 3) return d128_toInt64TowardPositive(x, c);
-    else if (rnd == 4) return d128_toInt64TowardNegative(x, c);
-    else return d128_toInt64TiesToEven(x, c);
+    if (rnd == 1) return d128_toInt64TiesToAway_ctxnull(x, c);
+    else if (rnd == 2) return d128_toInt64TowardZero_ctxnull(x, c);
+    else if (rnd == 3) return d128_toInt64TowardPositive_ctxnull(x, c);
+    else if (rnd == 4) return d128_toInt64TowardNegative_ctxnull(x, c);
+    else return d128_toInt64TiesToEven_ctxnull(x, c);
 }
 
 static int64_t _toint_signal_dispatch(int rnd, D128 x, Context *c) {
-    if (rnd == 1) return d128_toInt64TiesToAwaySignalInexact(x, c);
-    else if (rnd == 2) return d128_toInt64TowardZeroSignalInexact(x, c);
-    else if (rnd == 3) return d128_toInt64TowardPositiveSignalInexact(x, c);
-    else if (rnd == 4) return d128_toInt64TowardNegativeSignalInexact(x, c);
-    else return d128_toInt64TiesToEvenSignalInexact(x, c);
+    if (rnd == 1) return d128_toInt64TiesToAwaySignalInexact_ctxnull(x, c);
+    else if (rnd == 2) return d128_toInt64TowardZeroSignalInexact_ctxnull(x, c);
+    else if (rnd == 3) return d128_toInt64TowardPositiveSignalInexact_ctxnull(x, c);
+    else if (rnd == 4) return d128_toInt64TowardNegativeSignalInexact_ctxnull(x, c);
+    else return d128_toInt64TiesToEvenSignalInexact_ctxnull(x, c);
 }
 
 /* Directed arithmetic helpers called by Rounding enum methods */
@@ -1100,7 +1100,7 @@ static PyObject *DecimalContext_convert_to_integer_signaling_inexact(DecimalCont
     return PyLong_FromLongLong(r);
 }
 
-CTX_BINOP(quantize, d128_quantize)
+CTX_BINOP(quantize, d128_quantize_ctxnull)
 
 static PyObject *DecimalContext_strip_trailing_zeros(DecimalContextObject *self, PyObject *args) {
     PyObject *a_obj;
@@ -1119,7 +1119,7 @@ static PyObject *DecimalContext_strip_trailing_zeros(DecimalContextObject *self,
     return _wrap(r);
 }
 
-CTX_UNOP(logb, d128_logB)
+CTX_UNOP(logb, d128_logB_ctxnull)
 
 static PyObject *DecimalContext_scaleb(DecimalContextObject *self, PyObject *args) {
     PyObject *a_obj, *n_obj;
@@ -1130,7 +1130,7 @@ static PyObject *DecimalContext_scaleb(DecimalContextObject *self, PyObject *arg
     if (PyErr_Occurred()) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    D128 r = d128_scaleB(av, _sat_int(n), &c);
+    D128 r = d128_scaleB_ctxnull(av, _sat_int(n), &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
@@ -1210,7 +1210,7 @@ static PyObject *DecimalContext_quantum_exponent(DecimalContextObject *self, PyO
     if (!_vof(a_obj, &av)) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    int64_t r = d128_quantumInt(av, &c);
+    int64_t r = d128_quantumInt_ctxnull(av, &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
