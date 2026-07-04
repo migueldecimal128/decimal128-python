@@ -3,6 +3,7 @@ import sys
 import time
 import struct
 import os
+import tempfile
 from decimal128 import Decimal128, DecimalContext, Rounding
 
 INNUMLEN = 8
@@ -26,7 +27,7 @@ def main():
     # submodule, resolved relative to this source file (cwd-independent).
     _resources = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "resources")
     filein = os.path.join(_resources, "telco", "expon180.1e6b")
-    fileou = "telco.outpy"
+    fileou = os.path.join(tempfile.gettempdir(), "benchmark", "telco", "out", "python", "telco.out")
     calc = True
     tax = True
 
@@ -64,6 +65,7 @@ def main():
         sys.exit(1)
 
     try:
+        os.makedirs(os.path.dirname(fileou), exist_ok=True)
         oup = open(fileou, "wb")
     except OSError:
         inp.close()
