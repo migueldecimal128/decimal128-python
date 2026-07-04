@@ -24,7 +24,7 @@ def main():
 
     # Default input: the 1e6 primary workload from the decimal128-resources
     # submodule, resolved relative to this source file (cwd-independent).
-    _resources = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources")
+    _resources = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "resources")
     filein = os.path.join(_resources, "telco", "expon180.1e6b")
     fileou = "telco.outpy"
     calc = True
