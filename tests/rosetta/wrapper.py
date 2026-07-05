@@ -75,12 +75,12 @@ def _decode(s, pctx):
         return Decimal128("sNaN")
     if s.startswith("#"):
         try:
-            return Decimal128.from_dpd(int(s[1:], 16))
+            return Decimal128.from_dpd128(int(s[1:], 16))
         except ValueError:
             return None
     if s.startswith("["):
         u = _bid_hex_to_int(s)
-        return Decimal128.from_bid(u) if u is not None else None
+        return Decimal128.from_bid128(u) if u is not None else None
     t = _strip_quotes(s)
     if pctx is not None:
         return pctx.parse_or_nan(t)
@@ -374,7 +374,7 @@ def _compare_dec(case, actual, style, ctx, check_flags, out):
         if want is None:
             out.skipped += 1
             return
-        if actual.bid_bit_pattern == want.bid_bit_pattern:
+        if actual.to_bid128() == want.to_bid128():
             value_ok = True
         elif case.source == INTEL and (actual.is_nan or want.is_nan):
             out.skipped += 1  # Intel NaN-payload convention (D128-level reconcile)
@@ -439,7 +439,7 @@ def _compare_cmp(case, actual, ctx, check_flags, out):
         except ValueError:
             out.skipped += 1
             return
-        if Decimal128.from_dpd(p).is_nan:
+        if Decimal128.from_dpd128(p).is_nan:
             want = DecimalComparison.UNORDERED
         else:
             out.skipped += 1

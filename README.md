@@ -39,7 +39,7 @@ ctx.raised_flags                                  # DecimalFlags.INEXACT
 DecimalContext().divide(Decimal128("1"), Decimal128("0"))   # raises DivisionByZero
 
 # Interchange (IEEE BID / DPD), and a Finance facade
-Decimal128("1").bid_bit_pattern                  # 0x30400...001
+Decimal128("1").to_bid128()                  # 0x30400...001
 Finance.compound_interest(Decimal128("1000"), Decimal128("0.1"), 2)   # 1210.00
 ```
 

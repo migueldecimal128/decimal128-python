@@ -617,23 +617,23 @@ STATIC_MINMAX(minimum_magnitude_number, d128_minimumMagnitudeNumber)
 STATIC_MINMAX(maximum_magnitude_number, d128_maximumMagnitudeNumber)
 
 /* Class methods */
-static PyObject *Decimal128_from_bid(PyObject *cls, PyObject *pattern) {
+static PyObject *Decimal128_from_bid128(PyObject *cls, PyObject *pattern) {
     U128 u;
     if (!_u128_from_int(pattern, &u)) return NULL;
     return _wrap(d128_from_bid128(u));
 }
 
-static PyObject *Decimal128_from_dpd(PyObject *cls, PyObject *pattern) {
+static PyObject *Decimal128_from_dpd128(PyObject *cls, PyObject *pattern) {
     U128 u;
     if (!_u128_from_int(pattern, &u)) return NULL;
     return _wrap(d128_from_dpd128(u));
 }
 
-static PyObject *Decimal128_to_bid(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
+static PyObject *Decimal128_to_bid128(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
     return _u128_to_int(d128_to_bid128(self->_v));
 }
 
-static PyObject *Decimal128_to_dpd(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
+static PyObject *Decimal128_to_dpd128(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
     return _u128_to_int(d128_to_dpd128(self->_v));
 }
 
@@ -779,8 +779,8 @@ static PyMethodDef Decimal128_methods[] = {
     {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, NULL},
     {"compound", (PyCFunction)Decimal128_compound, METH_VARARGS, NULL},
     {"to_string", (PyCFunction)Decimal128_to_string, METH_VARARGS, NULL},
-    {"to_bid", (PyCFunction)Decimal128_to_bid, METH_NOARGS, NULL},
-    {"to_dpd", (PyCFunction)Decimal128_to_dpd, METH_NOARGS, NULL},
+    {"to_bid128", (PyCFunction)Decimal128_to_bid128, METH_NOARGS, NULL},
+    {"to_dpd128", (PyCFunction)Decimal128_to_dpd128, METH_NOARGS, NULL},
     {"__format__", (PyCFunction)Decimal128_format, METH_VARARGS, NULL},
     
     /* Static methods */
@@ -796,8 +796,8 @@ static PyMethodDef Decimal128_methods[] = {
     {"maximum_magnitude_number", (PyCFunction)Decimal128_maximum_magnitude_number, METH_VARARGS | METH_STATIC, NULL},
     
     /* Class methods */
-    {"from_bid", (PyCFunction)Decimal128_from_bid, METH_O | METH_CLASS, NULL},
-    {"from_dpd", (PyCFunction)Decimal128_from_dpd, METH_O | METH_CLASS, NULL},
+    {"from_bid128", (PyCFunction)Decimal128_from_bid128, METH_O | METH_CLASS, NULL},
+    {"from_dpd128", (PyCFunction)Decimal128_from_dpd128, METH_O | METH_CLASS, NULL},
     {NULL, NULL, 0, NULL}
 };
 
@@ -812,8 +812,6 @@ static PyGetSetDef Decimal128_getset[] = {
     {"is_canonical", (getter)Decimal128_is_canonical, NULL, NULL, NULL},
     {"is_negative", (getter)Decimal128_is_negative, NULL, NULL, NULL},
     {"ieee_class", (getter)Decimal128_ieee_class, NULL, NULL, NULL},
-    {"bid_bit_pattern", (getter)Decimal128_to_bid, NULL, NULL, NULL},
-    {"dpd_bit_pattern", (getter)Decimal128_to_dpd, NULL, NULL, NULL},
     {NULL, NULL, NULL, NULL, NULL}
 };
 
