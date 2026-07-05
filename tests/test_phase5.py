@@ -89,3 +89,53 @@ def test_from_dpd_validation():
         D.from_dpd128(1 << 128)
     with pytest.raises(TypeError):
         D.from_dpd128(None)
+
+
+# --- decimal64 (BID64) decode: from_bid64 ---
+# decimal64 is a strict subset of decimal128, so from_bid64 is an exact widening
+# decode. Decode-only (no bid64 encoder). The C engine's decode is validated by
+# the Intel bid64_to_bid128 corpus in ctest; here we exercise the Python binding.
+
+# (bid64 pattern, canonical string) known vectors.
+BID64_VECTORS = [
+    (0x31C0000000000001, "1"),
+    (0xB1C0000000000001, "-1"),
+    (0x31C0000000000064, "100"),
+    (0x3180000000000064, "1.00"),
+    (0x7800000000000000, "Infinity"),
+    (0xF800000000000000, "-Infinity"),
+    (0x7C00000000000000, "NaN"),
+    (0x7E00000000000000, "sNaN"),
+    (0x7C00000000003039, "NaN12345"),
+]
+
+
+@pytest.mark.parametrize("bits,text", BID64_VECTORS)
+def test_from_bid64_known_vectors(bits, text):
+    assert str(D.from_bid64(bits)) == text
+
+
+# Finite decimal64 patterns paired with the same value spelled as decimal128:
+# widening must be bit-identical (cohort/quantum preserved).
+@pytest.mark.parametrize("bits,text", [
+    (0x31C0000000000001, "1"),
+    (0xB1C0000000000001, "-1"),
+    (0x31C0000000000064, "100"),
+    (0x3180000000000064, "1.00"),
+    (0x31C0000000000000, "0"),
+])
+def test_from_bid64_widens_exactly(bits, text):
+    assert D.from_bid64(bits).to_bid128() == D(text).to_bid128()
+
+
+def test_from_bid64_validation():
+    with pytest.raises(ValueError):
+        D.from_bid64(-1)
+    with pytest.raises(ValueError):
+        D.from_bid64(1 << 64)
+    with pytest.raises(TypeError):
+        D.from_bid64("x")
+    with pytest.raises(TypeError):
+        D.from_bid64(1.5)
+    with pytest.raises(TypeError):
+        D.from_bid64(True)  # bool rejected (it's an int subclass)
