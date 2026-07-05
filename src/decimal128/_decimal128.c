@@ -647,6 +647,24 @@ static PyObject *Decimal128_from_bid64(PyObject *cls, PyObject *pattern) {
     return _wrap(d128_from_bid64((int64_t)bits));
 }
 
+/* Decode a 64-bit IEEE 754 decimal64 DPD pattern. decimal64 is a strict subset
+ * of decimal128, so this widening decode is exact (never rounds or signals). The
+ * argument is the raw 64-bit pattern as a non-negative int (0 <= n < 2**64). */
+static PyObject *Decimal128_from_dpd64(PyObject *cls, PyObject *pattern) {
+    if (!PyLong_Check(pattern) || PyBool_Check(pattern)) {
+        PyErr_SetString(PyExc_TypeError, "bit pattern must be an int");
+        return NULL;
+    }
+    unsigned long long bits = PyLong_AsUnsignedLongLong(pattern);
+    if (bits == (unsigned long long)-1 && PyErr_Occurred()) {
+        PyErr_Clear();
+        PyErr_SetString(PyExc_ValueError,
+            "bit pattern must be a 64-bit unsigned integer (0 <= n < 2**64)");
+        return NULL;
+    }
+    return _wrap(d128_from_dpd64((int64_t)bits));
+}
+
 static PyObject *Decimal128_to_bid128(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
     return _u128_to_int(d128_to_bid128(self->_v));
 }
@@ -817,6 +835,7 @@ static PyMethodDef Decimal128_methods[] = {
     {"from_bid128", (PyCFunction)Decimal128_from_bid128, METH_O | METH_CLASS, NULL},
     {"from_bid64", (PyCFunction)Decimal128_from_bid64, METH_O | METH_CLASS, NULL},
     {"from_dpd128", (PyCFunction)Decimal128_from_dpd128, METH_O | METH_CLASS, NULL},
+    {"from_dpd64", (PyCFunction)Decimal128_from_dpd64, METH_O | METH_CLASS, NULL},
     {NULL, NULL, 0, NULL}
 };
 

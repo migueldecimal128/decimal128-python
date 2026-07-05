@@ -139,3 +139,53 @@ def test_from_bid64_validation():
         D.from_bid64(1.5)
     with pytest.raises(TypeError):
         D.from_bid64(True)  # bool rejected (it's an int subclass)
+
+
+# --- decimal64 (DPD) decode: from_dpd64 ---
+# decimal64 is a strict subset of decimal128, so from_dpd64 is an exact widening
+# decode. Decode-only (no dpd64 encoder). The C engine's decode is validated by
+# the telco .testr/.testb corpus in ctest; here we exercise the Python binding.
+
+# (dpd64 pattern, canonical string) known vectors.
+DPD64_VECTORS = [
+    (0x2238000000000001, "1"),
+    (0xA238000000000001, "-1"),
+    (0x2238000000000400, "1000"),
+    (0x2230000000000080, "1.00"),
+    (0x7800000000000000, "Infinity"),
+    (0xF800000000000000, "-Infinity"),
+    (0x7C00000000000000, "NaN"),
+    (0x7E00000000000000, "sNaN"),
+    (0x7C00000000000005, "NaN5"),
+]
+
+
+@pytest.mark.parametrize("bits,text", DPD64_VECTORS)
+def test_from_dpd64_known_vectors(bits, text):
+    assert str(D.from_dpd64(bits)) == text
+
+
+# Finite decimal64 patterns paired with the same value spelled as decimal128:
+# widening must be bit-identical (cohort/quantum preserved).
+@pytest.mark.parametrize("bits,text", [
+    (0x2238000000000001, "1"),
+    (0xA238000000000001, "-1"),
+    (0x2238000000000400, "1000"),
+    (0x2230000000000080, "1.00"),
+    (0x2238000000000000, "0"),
+])
+def test_from_dpd64_widens_exactly(bits, text):
+    assert D.from_dpd64(bits).to_dpd128() == D(text).to_dpd128()
+
+
+def test_from_dpd64_validation():
+    with pytest.raises(ValueError):
+        D.from_dpd64(-1)
+    with pytest.raises(ValueError):
+        D.from_dpd64(1 << 64)
+    with pytest.raises(TypeError):
+        D.from_dpd64("x")
+    with pytest.raises(TypeError):
+        D.from_dpd64(1.5)
+    with pytest.raises(TypeError):
+        D.from_dpd64(True)  # bool rejected (it's an int subclass)
