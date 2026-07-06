@@ -424,7 +424,7 @@ static int _signum_to_cmp(int n) {
 static PyObject *Decimal128_compare(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    int cmp = d128_compare(self->_v, ov);
+    int cmp = d128_comparePartial(self->_v, ov);
     return PyObject_CallFunction(DecimalComparisonClass, "i", cmp);
 }
 
@@ -1047,7 +1047,7 @@ static PyObject *DecimalContext_compare(DecimalContextObject *self, PyObject *ar
     if (!_vof(a_obj, &av) || !_vof(b_obj, &bv)) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    int cmp = d128_compare_ctx(av, bv, &c);
+    int cmp = d128_comparePartial_ctx(av, bv, &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
@@ -1064,7 +1064,7 @@ static PyObject *DecimalContext_compare_signaling(DecimalContextObject *self, Py
     if (!_vof(a_obj, &av) || !_vof(b_obj, &bv)) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    int cmp = d128_compareSignaling_ctx(av, bv, &c);
+    int cmp = d128_comparePartialSignaling_ctx(av, bv, &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
