@@ -409,6 +409,8 @@ PROP_CHECK(is_normal, d128_isNormal)
 PROP_CHECK(is_subnormal, d128_isSubnormal)
 PROP_CHECK(is_canonical, d128_isCanonical)
 PROP_CHECK(is_negative, d128_isNegative)
+PROP_CHECK(fits_int64, d128_fitsInt64)
+PROP_CHECK(fits_uint64, d128_fitsUInt64)
 
 static PyObject *Decimal128_ieee_class(Decimal128Object *self, void *closure) {
     int cls = d128_ieeeClass(self->_v);
@@ -482,7 +484,7 @@ static PyObject *Decimal128_next_down(Decimal128Object *self, PyObject *Py_UNUSE
     return _wrap(d128_nextDown_ctxnull(self->_v, NULL));
 }
 
-UNARY_OP_TTE(round_to_integral, d128_roundedToIntegral)
+UNARY_OP_TTE(round_to_integral, d128_roundToIntegral)
 
 static PyObject *Decimal128_quantize(Decimal128Object *self, PyObject *other) {
     D128 ov;
@@ -785,7 +787,7 @@ static PyObject *_rti_rnd(PyObject *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "Oi", &a_obj, &rnd)) return NULL;
     D128 av;
     if (!_vof(a_obj, &av)) return NULL;
-    return _wrap(d128_roundedToIntegralRnd(av, rnd));
+    return _wrap(d128_roundToIntegral_rnd(av, rnd));
 }
 
 static PyObject *_toint_rnd(PyObject *self, PyObject *args) {
@@ -858,6 +860,8 @@ static PyGetSetDef Decimal128_getset[] = {
     {"is_subnormal", (getter)Decimal128_is_subnormal, NULL, NULL, NULL},
     {"is_canonical", (getter)Decimal128_is_canonical, NULL, NULL, NULL},
     {"is_negative", (getter)Decimal128_is_negative, NULL, NULL, NULL},
+    {"fits_int64", (getter)Decimal128_fits_int64, NULL, NULL, NULL},
+    {"fits_uint64", (getter)Decimal128_fits_uint64, NULL, NULL, NULL},
     {"ieee_class", (getter)Decimal128_ieee_class, NULL, NULL, NULL},
     {NULL, NULL, NULL, NULL, NULL}
 };
