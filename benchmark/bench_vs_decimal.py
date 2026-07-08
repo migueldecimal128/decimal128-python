@@ -7,7 +7,7 @@ SAME interpreter on the SAME operands, so the ratio (decimal / decimal128) is a
 fair like-for-like Python comparison -- both pay the same per-op interpreter
 overhead (bytecode dispatch + __add__/context lookup). Closes the loop on run i.
 
-Run:  python bench/bench_vs_decimal.py
+Run:  python benchmark/bench_vs_decimal.py
 """
 import decimal
 from decimal import Decimal, Context, ROUND_HALF_EVEN
