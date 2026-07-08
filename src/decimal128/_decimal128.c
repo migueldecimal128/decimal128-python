@@ -487,7 +487,7 @@ UNARY_OP_TTE(round_to_integral, d128_roundedToIntegral)
 static PyObject *Decimal128_quantize(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    return _wrap(d128_quantize_ctxnull(self->_v, ov, NULL));
+    return _wrap(d128_quantize_tte(self->_v, ov));
 }
 
 static PyObject *Decimal128_logb(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
@@ -768,6 +768,15 @@ static PyObject *_divide_rnd(PyObject *self, PyObject *args) {
     D128 av, bv;
     if (!_vof(a_obj, &av) || !_vof(b_obj, &bv)) return NULL;
     return _wrap(d128_divide_rnd(av, bv, rnd));
+}
+
+static PyObject *_quantize_rnd(PyObject *self, PyObject *args) {
+    PyObject *a_obj, *b_obj;
+    int rnd;
+    if (!PyArg_ParseTuple(args, "OOi", &a_obj, &b_obj, &rnd)) return NULL;
+    D128 av, bv;
+    if (!_vof(a_obj, &av) || !_vof(b_obj, &bv)) return NULL;
+    return _wrap(d128_quantize_rnd(av, bv, rnd));
 }
 
 static PyObject *_rti_rnd(PyObject *self, PyObject *args) {
@@ -1136,7 +1145,7 @@ static PyObject *DecimalContext_convert_to_integer_signaling_inexact(DecimalCont
     return PyLong_FromLongLong(r);
 }
 
-CTX_BINOP(quantize, d128_quantize_ctxnull)
+CTX_BINOP(quantize, d128_quantize_ctx)
 
 static PyObject *DecimalContext_strip_trailing_zeros(DecimalContextObject *self, PyObject *args) {
     PyObject *a_obj;
@@ -1673,6 +1682,7 @@ static PyMethodDef module_methods[] = {
     {"_subtract_rnd", _subtract_rnd, METH_VARARGS, NULL},
     {"_multiply_rnd", _multiply_rnd, METH_VARARGS, NULL},
     {"_divide_rnd", _divide_rnd, METH_VARARGS, NULL},
+    {"_quantize_rnd", _quantize_rnd, METH_VARARGS, NULL},
     {"_rti_rnd", _rti_rnd, METH_VARARGS, NULL},
     {"_toint_rnd", _toint_rnd, METH_VARARGS, NULL},
     {NULL, NULL, 0, NULL}

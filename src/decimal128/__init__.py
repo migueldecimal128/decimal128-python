@@ -68,6 +68,10 @@ def _Rounding_divide(self, a, b):
     from ._decimal128 import _divide_rnd
     return _divide_rnd(a, b, self.value)
 
+def _Rounding_quantize(self, a, b):
+    from ._decimal128 import _quantize_rnd
+    return _quantize_rnd(a, b, self.value)
+
 def _Rounding_round_to_integral(self, a):
     from ._decimal128 import _rti_rnd
     return _rti_rnd(a, self.value)
@@ -80,5 +84,6 @@ Rounding.add = _Rounding_add
 Rounding.subtract = _Rounding_subtract
 Rounding.multiply = _Rounding_multiply
 Rounding.divide = _Rounding_divide
+Rounding.quantize = _Rounding_quantize
 Rounding.round_to_integral = _Rounding_round_to_integral
 Rounding.convert_to_integer = _Rounding_convert_to_integer
