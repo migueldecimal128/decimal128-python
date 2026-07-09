@@ -710,6 +710,49 @@ static PyObject *Decimal128_int(Decimal128Object *self) {
     return PyLong_FromLongLong(r);
 }
 
+/* Value-level EXACT integer conversions (WrapperLayer.md 4.8(b)): the value must
+   already be an exact integer in range, else it is a hard failure -- a fractional
+   value or NaN raises ValueError, an out-of-range value raises OverflowError. No
+   rounding, no truncation. (int() remains the Pythonic truncating conversion; a
+   rounded conversion uses Rounding.<dir>.convert_to_integer.) */
+static int _require_exact_integer(D128 x) {
+    /* x == trunc(x) is false for any fractional part and for NaN; Infinity
+       passes here but is caught by the range check in the caller. */
+    if (!d128_isEqual(x, d128_roundToIntegralTowardZero(x))) {
+        if (d128_isNAN(x)) {
+            PyErr_SetString(PyExc_ValueError, "cannot convert Decimal128 NaN to integer");
+        } else {
+            PyErr_SetString(PyExc_ValueError, "Decimal128 has a fractional part; not an exact integer");
+        }
+        return -1;
+    }
+    return 0;
+}
+
+static PyObject *Decimal128_to_int64(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
+    if (_require_exact_integer(self->_v) < 0) return NULL;
+    Flags f = flags_make();
+    Context c = context_make(2, &f); /* toward zero; value is already integral */
+    int64_t r = d128_toInt64TowardZero_ctxnull(self->_v, &c);
+    if (f.bits & 1) { /* invalidOperation: out of int64 range (or Infinity) */
+        PyErr_SetString(PyExc_OverflowError, "Decimal128 out of int64 range for to_int64()");
+        return NULL;
+    }
+    return PyLong_FromLongLong(r);
+}
+
+static PyObject *Decimal128_to_uint64(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
+    if (_require_exact_integer(self->_v) < 0) return NULL;
+    Flags f = flags_make();
+    Context c = context_make(2, &f); /* toward zero; value is already integral */
+    uint64_t r = d128_toUInt64TowardZero_ctxnull(self->_v, &c);
+    if (f.bits & 1) { /* invalidOperation: out of uint64 range, negative, or Infinity */
+        PyErr_SetString(PyExc_OverflowError, "Decimal128 out of uint64 range for to_uint64()");
+        return NULL;
+    }
+    return PyLong_FromUnsignedLongLong(r);
+}
+
 /* Directed conversion helpers */
 static int64_t _toint_dispatch(int rnd, D128 x) {
     if (rnd == 1) return d128_toInt64TiesToAway_ctxnull(x, NULL);
@@ -828,6 +871,8 @@ static PyMethodDef Decimal128_methods[] = {
     {"to_string", (PyCFunction)Decimal128_to_string, METH_VARARGS, NULL},
     {"to_bid128", (PyCFunction)Decimal128_to_bid128, METH_NOARGS, NULL},
     {"to_dpd128", (PyCFunction)Decimal128_to_dpd128, METH_NOARGS, NULL},
+    {"to_int64", (PyCFunction)Decimal128_to_int64, METH_NOARGS, NULL},
+    {"to_uint64", (PyCFunction)Decimal128_to_uint64, METH_NOARGS, NULL},
     {"__format__", (PyCFunction)Decimal128_format, METH_VARARGS, NULL},
     
     /* Static methods */
