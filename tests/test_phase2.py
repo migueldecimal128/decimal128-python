@@ -21,8 +21,8 @@ NO_TRAPS = DecimalFlags(0)
 # --- enums mirror the core codes ------------------------------------------
 
 def test_rounding_codes():
-    assert Rounding.TO_NEAREST_OR_EVEN == 0
-    assert Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO == 1
+    assert Rounding.TIES_TO_EVEN == 0
+    assert Rounding.TIES_TO_AWAY == 1
     assert Rounding.TOWARD_ZERO == 2
     assert Rounding.TOWARD_POSITIVE == 3
     assert Rounding.TOWARD_NEGATIVE == 4
@@ -48,9 +48,9 @@ def test_rounding_directions_differ():
 
 
 def test_rounding_add_subtract_multiply():
-    assert Rounding.TO_NEAREST_OR_EVEN.add(D("1.5"), D("0.25")) == D("1.75")
-    assert Rounding.TO_NEAREST_OR_EVEN.subtract(D("1.75"), D("0.25")) == D("1.5")
-    assert Rounding.TO_NEAREST_OR_EVEN.multiply(D("1.5"), D("2")) == D("3.0")
+    assert Rounding.TIES_TO_EVEN.add(D("1.5"), D("0.25")) == D("1.75")
+    assert Rounding.TIES_TO_EVEN.subtract(D("1.75"), D("0.25")) == D("1.5")
+    assert Rounding.TIES_TO_EVEN.multiply(D("1.5"), D("2")) == D("3.0")
 
 
 def test_rounding_rejects_non_decimal():
@@ -62,7 +62,7 @@ def test_rounding_rejects_non_decimal():
 
 def test_context_defaults():
     ctx = DecimalContext()
-    assert ctx.rounding == Rounding.TO_NEAREST_OR_EVEN
+    assert ctx.rounding == Rounding.TIES_TO_EVEN
     assert ctx.traps == DecimalFlags.INVALID_OPERATION | DecimalFlags.DIVISION_BY_ZERO | DecimalFlags.OVERFLOW
     assert ctx.raised_flags == NO_TRAPS
 

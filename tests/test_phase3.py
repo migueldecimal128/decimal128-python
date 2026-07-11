@@ -177,9 +177,9 @@ def test_int_nan_inf_raise():
 
 
 def test_convert_to_integer_rounding_and_context():
-    assert Rounding.TO_NEAREST_OR_EVEN.convert_to_integer(D("2.5")) == 2
+    assert Rounding.TIES_TO_EVEN.convert_to_integer(D("2.5")) == 2
     assert Rounding.TOWARD_POSITIVE.convert_to_integer(D("2.1")) == 3
-    ctx = DecimalContext(rounding=Rounding.TO_NEAREST_OR_EVEN, traps=NT)
+    ctx = DecimalContext(rounding=Rounding.TIES_TO_EVEN, traps=NT)
     assert ctx.convert_to_integer(D("2.9")) == 3
 
 

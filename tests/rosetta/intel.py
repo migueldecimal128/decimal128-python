@@ -54,8 +54,8 @@ _OPERATION = {
 }
 
 _ROUNDING = {
-    0: Rounding.TO_NEAREST_OR_EVEN, 1: Rounding.TOWARD_NEGATIVE,
-    2: Rounding.TOWARD_POSITIVE, 3: Rounding.TOWARD_ZERO, 4: Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO,
+    0: Rounding.TIES_TO_EVEN, 1: Rounding.TOWARD_NEGATIVE,
+    2: Rounding.TOWARD_POSITIVE, 3: Rounding.TOWARD_ZERO, 4: Rounding.TIES_TO_AWAY,
 }
 
 _HEXDIGITS = set("0123456789abcdefABCDEF")

@@ -28,9 +28,9 @@ _SIGNALING_PREDICATES = frozenset([
     "sig_less_equal", "sig_less_unordered", "sig_not_greater", "sig_not_less",
 ])
 _TO_INT64_DIRECTION = {
-    "to_int64_rnint": Rounding.TO_NEAREST_OR_EVEN, "to_int64_xrnint": Rounding.TO_NEAREST_OR_EVEN,
-    "to_int64_rninta": Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO,
-    "to_int64_xrninta": Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO,
+    "to_int64_rnint": Rounding.TIES_TO_EVEN, "to_int64_xrnint": Rounding.TIES_TO_EVEN,
+    "to_int64_rninta": Rounding.TIES_TO_AWAY,
+    "to_int64_xrninta": Rounding.TIES_TO_AWAY,
     "to_int64_ceil": Rounding.TOWARD_POSITIVE, "to_int64_xceil": Rounding.TOWARD_POSITIVE,
     "to_int64_floor": Rounding.TOWARD_NEGATIVE, "to_int64_xfloor": Rounding.TOWARD_NEGATIVE,
     "to_int64_int": Rounding.TOWARD_ZERO, "to_int64_xint": Rounding.TOWARD_ZERO,
@@ -191,9 +191,9 @@ def _plan(case, ctx):
     if op == "tointegralx":
         return un(True, A, ctx.round_to_integral)
     if op == "round_integral_nearest_even":
-        return un(False, A, Rounding.TO_NEAREST_OR_EVEN.round_to_integral)
+        return un(False, A, Rounding.TIES_TO_EVEN.round_to_integral)
     if op == "round_integral_nearest_away":
-        return un(False, A, Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO.round_to_integral)
+        return un(False, A, Rounding.TIES_TO_AWAY.round_to_integral)
     if op == "round_integral_zero":
         return un(False, A, Rounding.TOWARD_ZERO.round_to_integral)
     if op == "round_integral_positive":

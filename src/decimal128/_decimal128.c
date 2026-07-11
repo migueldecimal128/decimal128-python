@@ -1831,8 +1831,8 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     
     /* Rounding enum */
     PyObject *rounding_dict = PyDict_New();
-    PyDict_SetItemString(rounding_dict, "TO_NEAREST_OR_EVEN", PyLong_FromLong(0));
-    PyDict_SetItemString(rounding_dict, "TO_NEAREST_OR_AWAY_FROM_ZERO", PyLong_FromLong(1));
+    PyDict_SetItemString(rounding_dict, "TIES_TO_EVEN", PyLong_FromLong(0));
+    PyDict_SetItemString(rounding_dict, "TIES_TO_AWAY", PyLong_FromLong(1));
     PyDict_SetItemString(rounding_dict, "TOWARD_ZERO", PyLong_FromLong(2));
     PyDict_SetItemString(rounding_dict, "TOWARD_POSITIVE", PyLong_FromLong(3));
     PyDict_SetItemString(rounding_dict, "TOWARD_NEGATIVE", PyLong_FromLong(4));

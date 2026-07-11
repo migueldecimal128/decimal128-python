@@ -20,7 +20,7 @@ def main():
     disttax = Decimal128("0.0341")
     quantum_hundredth = Decimal128("0.01")
 
-    ctx_half_even = DecimalContext(rounding=Rounding.TO_NEAREST_OR_EVEN)
+    ctx_half_even = DecimalContext(rounding=Rounding.TIES_TO_EVEN)
     ctx_toward_zero = DecimalContext(rounding=Rounding.TOWARD_ZERO)
 
     # Default input: the 1e6 primary workload from the decimal128-resources

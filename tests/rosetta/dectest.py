@@ -24,8 +24,8 @@ CORPUS_FILES = [
 ]
 
 _ROUNDING = {
-    "half_even": Rounding.TO_NEAREST_OR_EVEN,
-    "half_up": Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO,
+    "half_even": Rounding.TIES_TO_EVEN,
+    "half_up": Rounding.TIES_TO_AWAY,
     "ceiling": Rounding.TOWARD_POSITIVE,
     "floor": Rounding.TOWARD_NEGATIVE,
     "down": Rounding.TOWARD_ZERO,
@@ -138,7 +138,7 @@ def _parse_case(line, rounding):
 
 def parse(text):
     precision = 34
-    rounding = Rounding.TO_NEAREST_OR_EVEN
+    rounding = Rounding.TIES_TO_EVEN
     out = []
     for line in text.splitlines():
         raw = _strip_comment(line).strip()

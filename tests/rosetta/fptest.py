@@ -23,8 +23,8 @@ CORPUS_FILES = [
 _OPERATION = {"+": "add", "-": "subtract", "*": "multiply", "/": "divide"}
 
 _ROUNDING = {
-    "=0": Rounding.TO_NEAREST_OR_EVEN,
-    "=^": Rounding.TO_NEAREST_OR_AWAY_FROM_ZERO,
+    "=0": Rounding.TIES_TO_EVEN,
+    "=^": Rounding.TIES_TO_AWAY,
     ">": Rounding.TOWARD_POSITIVE,
     "<": Rounding.TOWARD_NEGATIVE,
     "0": Rounding.TOWARD_ZERO,
