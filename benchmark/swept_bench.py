@@ -16,8 +16,8 @@ Env:
 d128 rung: `+ - * /` are the flag-free _tte operators (Phase-1 binding). FMA has no
 bare wrapper method, so it goes through DecimalContext.fma — the flag-bearing _ctx
 rung (wrapper-surface limitation; disclosed in the run note). decimal.Decimal is
-arbitrary-precision so it covers every band (no representability gap); FMA is
-d128-only (no decimal-FMA peer, matching every other port).
+arbitrary-precision so it covers every band (no representability gap), including a
+TRUE fused FMA peer via Decimal.fma (one rounding), paired against d128's FN/FF.
 """
 import os, sys, json
 from timeit import Timer
@@ -95,11 +95,17 @@ def main():
     for band in PROFILE_BANDS[profile]:
         rows = load(profile, band)
         if band in FMAB:
-            # corpus line = "self lhs rhs" (self + lhs*rhs); ctx.fma(a,b,c)=a*b+c
-            d_ops = [(Decimal128(l), Decimal128(r), Decimal128(s)) for s, l, r in rows]
+            # corpus line = "self lhs rhs" (self + lhs*rhs); fma(a,b,c)=a*b+c ⇒ pass
+            # (lhs, rhs, self). decimal.Decimal.fma is a TRUE fused multiply-add
+            # (one rounding), so FMA carries a peer just like add/sub/mul/div.
+            d_ops  = [(Decimal128(l), Decimal128(r), Decimal128(s)) for s, l, r in rows]
+            dc_ops = [(Decimal(l), Decimal(r), Decimal(s)) for s, l, r in rows]
             recs.append(dict(lang="python", impl="d128", op="fma", cat=band,
                              profile="FMA", arch="arm64", mode="thru",
                              ns=round(bench_fma(ctx.fma, d_ops), 2), run=run))
+            recs.append(dict(lang="python", impl="decimal.Decimal", op="fma", cat=band,
+                             profile="FMA", arch="arm64", mode="thru",
+                             ns=round(bench_fma(Decimal.fma, dc_ops), 2), run=run))
             continue
         ops = ["add", "sub"] if band in ADDSUB else (["mul"] if band in MUL else ["div"])
         d_ops  = [(Decimal128(x), Decimal128(y)) for x, y in rows]
