@@ -206,6 +206,8 @@ def _plan(case, ctx):
         return ("decrnd", ctx.fma(a, b, c), rnd.fma(a, b, c), True)
     if op == "sqrt":
         return un_rnd(ctx.square_root, rnd.square_root)
+    if op == "square":
+        return un_rnd(ctx.square, rnd.square)
     if op == "exp":
         return un_rnd(ctx.exp, rnd.exp)
     if op == "exp10":
@@ -314,6 +316,10 @@ def _plan(case, ctx):
         except (OverflowError, ValueError):
             v = 0  # implementation-defined invalid sentinel (our core returns 0)
         return ("int", v, False)
+    if op == "fitsint64":
+        return pred(lambda x: x.fits_int64)
+    if op == "fitsuint64":
+        return pred(lambda x: x.fits_uint64)
     if op == "isfinite":
         return pred(lambda x: x.is_finite)
     if op == "isinf":
