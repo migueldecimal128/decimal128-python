@@ -49,7 +49,13 @@ _OPERATION = {
     "bid128_to_int64_rnint": "to_int64_rnint", "bid128_to_int64_rninta": "to_int64_rninta",
     "bid128_to_int64_xceil": "to_int64_xceil", "bid128_to_int64_xfloor": "to_int64_xfloor",
     "bid128_to_int64_xint": "to_int64_xint", "bid128_to_int64_xrnint": "to_int64_xrnint",
-    "bid128_to_int64_xrninta": "to_int64_xrninta", "bid128_totalOrder": "totalorder",
+    "bid128_to_int64_xrninta": "to_int64_xrninta",
+    # Unsigned convert-to-integer: only the toward-zero direction has a public
+    # form (Decimal128.to_uint64, the exact conversion of an integral value); the
+    # other Intel directions (ceil/floor/rnint/rninta + x-forms) stay unmapped
+    # pending a directed unsigned surface (see www/Punchlist.md).
+    "bid128_to_uint64_int": "to_uint64_int",
+    "bid128_totalOrder": "totalorder",
     "bid128_totalOrderMag": "totalordermag",
 }
 

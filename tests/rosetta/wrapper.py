@@ -295,6 +295,25 @@ def _plan(case, ctx):
     if op in ("to_int64_xrnint", "to_int64_xrninta", "to_int64_xceil",
               "to_int64_xfloor", "to_int64_xint"):
         return int_op(ctx.convert_to_integer_signaling_inexact)
+    if op == "to_uint64_int":
+        # Toward-zero convert-to-uint64. The public surface exposes only the
+        # EXACT unsigned conversion (Decimal128.to_uint64, which rejects a
+        # fractional value); truncating first with a toward-zero round-to-integral
+        # reproduces the core's toward-zero conversion faithfully (truncating an
+        # already-integral value is idempotent). An out-of-range / negative / NaN /
+        # Infinity input raises, which is the invalid ('i'-flag) case. The exact
+        # method carries no context, so the invalid flag is unobservable here ->
+        # check_flags=False; _compare_int still gates the value don't-care on the
+        # expected 'i' flag, and parses the (possibly > int64) expected as a
+        # Python int.
+        x = dec0(0)
+        if x is None:
+            return ("skip",)
+        try:
+            v = Rounding.TOWARD_ZERO.round_to_integral(x).to_uint64()
+        except (OverflowError, ValueError):
+            v = 0  # implementation-defined invalid sentinel (our core returns 0)
+        return ("int", v, False)
     if op == "isfinite":
         return pred(lambda x: x.is_finite)
     if op == "isinf":
