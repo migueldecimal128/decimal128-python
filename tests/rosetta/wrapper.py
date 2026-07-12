@@ -191,6 +191,21 @@ def _plan(case, ctx):
         return ("bool", _predicate_bool(c, op), True)
 
     A = DecimalStyle.AUTOMATIC
+    if op in ("from_bid64", "from_dpd64"):
+        # decimal64 -> decimal128 widening decode. Operand is a 16-hex decimal64
+        # word in brackets; parse it OP-SPECIFICALLY as a raw 64-bit int (NOT via
+        # _decode, which reads a bracketed token as a 32-hex bid128 pattern). The
+        # widening decode is exact (a strict subset), so it never signals -> quiet.
+        s = _op_at(case, 0)
+        if not (s.startswith("[") and s.endswith("]")):
+            return ("skip",)
+        try:
+            n = int(s[1:-1], 16)
+        except ValueError:
+            return ("skip",)
+        v = (Decimal128.from_bid64(n) if op == "from_bid64"
+             else Decimal128.from_dpd64(n))
+        return ("dec", v, A, False)
     if op == "add":
         return binop(True, ctx.add)
     if op == "subtract":
