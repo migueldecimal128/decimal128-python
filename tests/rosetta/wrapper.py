@@ -9,7 +9,7 @@ from decimal128 import (
     Decimal128, DecimalContext, Rounding, DecimalComparison, DecimalStyle, DecimalFlags,
 )
 
-from . import dectest, fptest, intel
+from . import dectest, fptest, intel, native
 from .case import DECTEST, FPTEST, INTEL
 from .skips import DECTEST_SKIPS, INTEL_SKIPS
 
@@ -128,6 +128,7 @@ def _plan(case, ctx):
     ('cmp', v, chk) | ('int', v, chk) | ('skip',)."""
     pc = ctx if case.source == DECTEST else None
     op = case.operation
+    rnd = ctx.rounding
 
     def dec0(i):
         return _decode(_op_at(case, i), pc)
@@ -141,6 +142,31 @@ def _plan(case, ctx):
         if x is None or y is None:
             return ("skip",)
         return ("dec", body(x, y), DecimalStyle.AUTOMATIC, check_flags)
+
+    # The *_rnd helpers run a math op through BOTH the _ctx (flag-tracking) and the
+    # _rnd (flag-free, direction on Rounding) surfaces; the two must be bit-
+    # identical. The _ctx result then carries the value/flags check.
+    def un_rnd(body_ctx, body_rnd):
+        x = dec0(0)
+        if x is None:
+            return ("skip",)
+        return ("decrnd", body_ctx(x), body_rnd(x), True)
+
+    def binop_rnd(body_ctx, body_rnd):
+        x, y = dec0(0), dec0(1)
+        if x is None or y is None:
+            return ("skip",)
+        return ("decrnd", body_ctx(x, y), body_rnd(x, y), True)
+
+    def int_rnd(body_ctx, body_rnd):
+        x = dec0(0)
+        try:
+            n = int(_strip_quotes(_op_at(case, 1)))
+        except ValueError:
+            return ("skip",)
+        if x is None:
+            return ("skip",)
+        return ("decrnd", body_ctx(x, n), body_rnd(x, n), True)
 
     def pred(body):
         x = dec0(0)
@@ -177,17 +203,25 @@ def _plan(case, ctx):
         a, b, c = dec0(0), dec0(1), dec0(2)
         if a is None or b is None or c is None:
             return ("skip",)
-        return ("dec", ctx.fma(a, b, c), A, True)
+        return ("decrnd", ctx.fma(a, b, c), rnd.fma(a, b, c), True)
     if op == "sqrt":
-        return un(True, A, ctx.square_root)
+        return un_rnd(ctx.square_root, rnd.square_root)
     if op == "exp":
-        return un(True, A, ctx.exp)
+        return un_rnd(ctx.exp, rnd.exp)
     if op == "exp10":
-        return un(True, A, ctx.exp10)
+        return un_rnd(ctx.exp10, rnd.exp10)
     if op == "ln":
-        return un(True, A, ctx.ln)
+        return un_rnd(ctx.ln, rnd.ln)
     if op == "log10":
-        return un(True, A, ctx.log10)
+        return un_rnd(ctx.log10, rnd.log10)
+    if op == "pow":
+        return binop_rnd(ctx.pow, rnd.pow)
+    if op == "pown":
+        return int_rnd(ctx.pown, rnd.pown)
+    if op == "rootn":
+        return int_rnd(ctx.rootn, rnd.rootn)
+    if op == "compound":
+        return int_rnd(ctx.compound, rnd.compound)
     if op == "tointegralx":
         return un(True, A, ctx.round_to_integral)
     if op == "round_integral_nearest_even":
@@ -363,6 +397,18 @@ def _finish(case, value_ok, check_flags, ctx, got_repr, out):
             )
 
 
+def _compare_dec_rnd(case, ctx_result, rnd_result, ctx, check_flags, out):
+    """Verify the _rnd wrapper matches the _ctx wrapper bit-for-bit (they forward
+    to the same core body), then run the usual value/flags check on the _ctx
+    result. This validates the flag-free math surface from the shared corpus with
+    no new vectors required."""
+    if ctx_result.to_bid128() != rnd_result.to_bid128():
+        _finish(case, False, False, ctx,
+                "%s (wrapper _rnd/_ctx diverge)" % rnd_result, out)
+        return
+    _compare_dec(case, ctx_result, DecimalStyle.AUTOMATIC, ctx, check_flags, out)
+
+
 def _compare_dec(case, actual, style, ctx, check_flags, out):
     if case.source == FPTEST:
         _compare_fptest(case, actual, ctx, check_flags, out)
@@ -495,6 +541,8 @@ def _evaluate(case, out):
         out.skipped += 1
     elif kind == "dec":
         _compare_dec(case, plan[1], plan[2], ctx, plan[3], out)
+    elif kind == "decrnd":
+        _compare_dec_rnd(case, plan[1], plan[2], ctx, plan[3], out)
     elif kind == "bool":
         _compare_bool(case, plan[1], ctx, plan[2], out)
     elif kind == "cmp":
@@ -522,4 +570,15 @@ def run_all_wrapper(resources_root):
         text = f.read()
     for case in intel.parse(text):
         _evaluate(case, out)
+    # Native corpus — the sole vectors exercising pow / pown / rootn / compound
+    # (no dectest/Intel op for them), so these drive the newly-surfaced wrapper
+    # math methods through both the _ctx and _rnd surfaces.
+    native_dir = os.path.join(resources_root, "native")
+    for name in sorted(os.listdir(native_dir)):
+        if not name.endswith(".txt"):
+            continue
+        with open(os.path.join(native_dir, name), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for case in native.parse(text):
+            _evaluate(case, out)
     return out

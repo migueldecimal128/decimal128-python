@@ -43,6 +43,43 @@ def test_rootn_compound():
     assert D("0.1").compound(3) == D("1.331")
 
 
+def test_square_bare():
+    assert D("3").square() == D("9")
+    assert D("1.5").square() == D("2.25")
+
+
+def test_fma_bare():
+    # self.fma(y, z) = self*y + z, one rounding.
+    assert D("2").fma(D("3"), D("0.5")) == D("6.5")
+
+
+# --- the rounding-direction (_rnd) and context (_ctx) math surfaces --------
+
+def test_rounding_math_matches_context():
+    from decimal128 import Rounding
+    two, three, ten, half = D("2"), D("3"), D("10"), D("0.5")
+    for r in (Rounding.TIES_TO_EVEN, Rounding.TIES_TO_AWAY, Rounding.TOWARD_ZERO,
+              Rounding.TOWARD_POSITIVE, Rounding.TOWARD_NEGATIVE):
+        ctx = DecimalContext(rounding=r)
+        assert r.square_root(two).to_bid128() == ctx.square_root(two).to_bid128()
+        assert r.square(three).to_bid128() == ctx.square(three).to_bid128()
+        assert r.exp(two).to_bid128() == ctx.exp(two).to_bid128()
+        assert r.ln(ten).to_bid128() == ctx.ln(ten).to_bid128()
+        assert r.log10(two).to_bid128() == ctx.log10(two).to_bid128()
+        assert r.fma(two, three, half).to_bid128() == ctx.fma(two, three, half).to_bid128()
+        assert r.pow(two, half).to_bid128() == ctx.pow(two, half).to_bid128()
+        assert r.pown(two, 10).to_bid128() == ctx.pown(two, 10).to_bid128()
+        assert r.rootn(two, 3).to_bid128() == ctx.rootn(two, 3).to_bid128()
+        assert r.compound(half, 3).to_bid128() == ctx.compound(half, 3).to_bid128()
+    # directed rounding of an inexact result actually diverges (teeth).
+    assert (Rounding.TOWARD_POSITIVE.ln(D("10")).to_bid128()
+            != Rounding.TOWARD_NEGATIVE.ln(D("10")).to_bid128())
+
+
+def test_context_square():
+    assert DecimalContext().square(D("1.5")) == D("2.25")
+
+
 # --- the ** operator ------------------------------------------------------
 
 def test_pow_operator():

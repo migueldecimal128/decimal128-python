@@ -80,6 +80,52 @@ def _Rounding_convert_to_integer(self, a):
     from ._decimal128 import _toint_rnd
     return _toint_rnd(a, self.value)
 
+# Math family on the rounding direction (flag-free): operands positional, rounding
+# is the receiver — the no-flag counterpart of the DecimalContext math.
+def _Rounding_square_root(self, a):
+    from ._decimal128 import _sqrt_rnd
+    return _sqrt_rnd(a, self.value)
+
+def _Rounding_square(self, a):
+    from ._decimal128 import _square_rnd
+    return _square_rnd(a, self.value)
+
+def _Rounding_fma(self, a, b, c):
+    from ._decimal128 import _fma_rnd
+    return _fma_rnd(a, b, c, self.value)
+
+def _Rounding_exp(self, a):
+    from ._decimal128 import _exp_rnd
+    return _exp_rnd(a, self.value)
+
+def _Rounding_exp10(self, a):
+    from ._decimal128 import _exp10_rnd
+    return _exp10_rnd(a, self.value)
+
+def _Rounding_ln(self, a):
+    from ._decimal128 import _ln_rnd
+    return _ln_rnd(a, self.value)
+
+def _Rounding_log10(self, a):
+    from ._decimal128 import _log10_rnd
+    return _log10_rnd(a, self.value)
+
+def _Rounding_pow(self, a, b):
+    from ._decimal128 import _pow_rnd
+    return _pow_rnd(a, b, self.value)
+
+def _Rounding_pown(self, a, n):
+    from ._decimal128 import _pown_rnd
+    return _pown_rnd(a, n, self.value)
+
+def _Rounding_rootn(self, a, n):
+    from ._decimal128 import _rootn_rnd
+    return _rootn_rnd(a, n, self.value)
+
+def _Rounding_compound(self, a, n):
+    from ._decimal128 import _compound_rnd
+    return _compound_rnd(a, n, self.value)
+
 Rounding.add = _Rounding_add
 Rounding.subtract = _Rounding_subtract
 Rounding.multiply = _Rounding_multiply
@@ -87,3 +133,14 @@ Rounding.divide = _Rounding_divide
 Rounding.quantize = _Rounding_quantize
 Rounding.round_to_integral = _Rounding_round_to_integral
 Rounding.convert_to_integer = _Rounding_convert_to_integer
+Rounding.square_root = _Rounding_square_root
+Rounding.square = _Rounding_square
+Rounding.fma = _Rounding_fma
+Rounding.exp = _Rounding_exp
+Rounding.exp10 = _Rounding_exp10
+Rounding.ln = _Rounding_ln
+Rounding.log10 = _Rounding_log10
+Rounding.pow = _Rounding_pow
+Rounding.pown = _Rounding_pown
+Rounding.rootn = _Rounding_rootn
+Rounding.compound = _Rounding_compound

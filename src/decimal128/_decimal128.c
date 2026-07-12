@@ -522,11 +522,22 @@ static PyObject *Decimal128_strip_trailing_zeros(Decimal128Object *self, PyObjec
 }
 
 UNARY_OP_TTE(sqrt, d128_sqrt_tte)
+UNARY_OP_TTE(square, d128_square_tte)
 UNARY_OP_TTE(exp, d128_exp_tte)
 UNARY_OP_TTE(exp10, d128_exp10_tte)
 UNARY_OP_TTE(ln, d128_ln_tte)
 UNARY_OP_TTE(log10, d128_log10_tte)
 BINARY_OP_TTE(pow, d128_pow_tte)
+
+/* Fused multiply-add: self.fma(y, z) = self*y + z, single rounding (ties-to-even),
+ * mapping to ctx.fma(self, y, z). */
+static PyObject *Decimal128_fma(Decimal128Object *self, PyObject *args) {
+    PyObject *y_obj, *z_obj;
+    if (!PyArg_ParseTuple(args, "OO", &y_obj, &z_obj)) return NULL;
+    D128 yv, zv;
+    if (!_vof(y_obj, &yv) || !_vof(z_obj, &zv)) return NULL;
+    return _wrap(d128_fma_tte(self->_v, yv, zv));
+}
 
 static PyObject *Decimal128_pown(Decimal128Object *self, PyObject *args) {
     PyObject *n_obj;
@@ -842,6 +853,56 @@ static PyObject *_toint_rnd(PyObject *self, PyObject *args) {
     return PyLong_FromLongLong(_toint_dispatch(rnd, av));
 }
 
+/* Directed (flag-free) math family: module-level `_<op>_rnd` functions that take
+ * the operand(s) plus a rounding code and forward to the core `d128_<op>_rnd`
+ * rung. `__init__.py` binds these onto the Rounding enum (modifier-as-receiver,
+ * WrapperLayer.md §11). The core rungs already exist in the vendored engine. */
+#define UNARY_RND(name, c_func) \
+    static PyObject *_##name##_rnd(PyObject *self, PyObject *args) { \
+        PyObject *a_obj; int rnd; \
+        if (!PyArg_ParseTuple(args, "Oi", &a_obj, &rnd)) return NULL; \
+        D128 av; \
+        if (!_vof(a_obj, &av)) return NULL; \
+        return _wrap(c_func(av, rnd)); \
+    }
+#define BINARY_RND(name, c_func) \
+    static PyObject *_##name##_rnd(PyObject *self, PyObject *args) { \
+        PyObject *a_obj, *b_obj; int rnd; \
+        if (!PyArg_ParseTuple(args, "OOi", &a_obj, &b_obj, &rnd)) return NULL; \
+        D128 av, bv; \
+        if (!_vof(a_obj, &av) || !_vof(b_obj, &bv)) return NULL; \
+        return _wrap(c_func(av, bv, rnd)); \
+    }
+#define INTARG_RND(name, c_func) \
+    static PyObject *_##name##_rnd(PyObject *self, PyObject *args) { \
+        PyObject *a_obj; long n; int rnd; \
+        if (!PyArg_ParseTuple(args, "Oli", &a_obj, &n, &rnd)) return NULL; \
+        D128 av; \
+        if (!_vof(a_obj, &av)) return NULL; \
+        return _wrap(c_func(av, _sat_int(n), rnd)); \
+    }
+
+UNARY_RND(sqrt, d128_sqrt_rnd)
+UNARY_RND(square, d128_square_rnd)
+UNARY_RND(exp, d128_exp_rnd)
+UNARY_RND(exp10, d128_exp10_rnd)
+UNARY_RND(ln, d128_ln_rnd)
+UNARY_RND(log10, d128_log10_rnd)
+BINARY_RND(pow, d128_pow_rnd)
+INTARG_RND(pown, d128_pown_rnd)
+INTARG_RND(rootn, d128_rootn_rnd)
+INTARG_RND(compound, d128_compound_rnd)
+
+/* fma(a, b, c) = a*b + c, rounded in the given direction. */
+static PyObject *_fma_rnd(PyObject *self, PyObject *args) {
+    PyObject *a_obj, *b_obj, *c_obj;
+    int rnd;
+    if (!PyArg_ParseTuple(args, "OOOi", &a_obj, &b_obj, &c_obj, &rnd)) return NULL;
+    D128 av, bv, cv;
+    if (!_vof(a_obj, &av) || !_vof(b_obj, &bv) || !_vof(c_obj, &cv)) return NULL;
+    return _wrap(d128_fma_rnd(av, bv, cv, rnd));
+}
+
 /* Method Tables */
 static PyMethodDef Decimal128_methods[] = {
     {"compare", (PyCFunction)Decimal128_compare, METH_O, NULL},
@@ -860,6 +921,8 @@ static PyMethodDef Decimal128_methods[] = {
     {"scaleb", (PyCFunction)Decimal128_scaleb, METH_VARARGS, NULL},
     {"strip_trailing_zeros", (PyCFunction)Decimal128_strip_trailing_zeros, METH_NOARGS, NULL},
     {"sqrt", (PyCFunction)Decimal128_sqrt, METH_NOARGS, NULL},
+    {"square", (PyCFunction)Decimal128_square, METH_NOARGS, NULL},
+    {"fma", (PyCFunction)Decimal128_fma, METH_VARARGS, NULL},
     {"exp", (PyCFunction)Decimal128_exp, METH_NOARGS, NULL},
     {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, NULL},
     {"ln", (PyCFunction)Decimal128_ln, METH_NOARGS, NULL},
@@ -1077,6 +1140,7 @@ CTX_BINOP(subtract, d128_subtract_ctx)
 CTX_BINOP(multiply, d128_multiply_ctx)
 CTX_BINOP(divide, d128_divide_ctx)
 CTX_UNOP(square_root, d128_sqrt_ctx)
+CTX_UNOP(square, d128_square_ctx)
 CTX_BINOP(integer_divide, d128_divideInteger_ctx)
 CTX_BINOP(remainder, d128_remainderTrunc_ctx)
 CTX_BINOP(remainder_near, d128_remainderNear_ctx)
@@ -1350,6 +1414,7 @@ static PyMethodDef DecimalContext_methods[] = {
     {"divide", (PyCFunction)DecimalContext_divide, METH_VARARGS, NULL},
     {"fma", (PyCFunction)DecimalContext_fma, METH_VARARGS, NULL},
     {"square_root", (PyCFunction)DecimalContext_square_root, METH_VARARGS, NULL},
+    {"square", (PyCFunction)DecimalContext_square, METH_VARARGS, NULL},
     {"integer_divide", (PyCFunction)DecimalContext_integer_divide, METH_VARARGS, NULL},
     {"remainder", (PyCFunction)DecimalContext_remainder, METH_VARARGS, NULL},
     {"remainder_near", (PyCFunction)DecimalContext_remainder_near, METH_VARARGS, NULL},
@@ -1734,6 +1799,17 @@ static PyMethodDef module_methods[] = {
     {"_quantize_rnd", _quantize_rnd, METH_VARARGS, NULL},
     {"_rti_rnd", _rti_rnd, METH_VARARGS, NULL},
     {"_toint_rnd", _toint_rnd, METH_VARARGS, NULL},
+    {"_sqrt_rnd", _sqrt_rnd, METH_VARARGS, NULL},
+    {"_square_rnd", _square_rnd, METH_VARARGS, NULL},
+    {"_fma_rnd", _fma_rnd, METH_VARARGS, NULL},
+    {"_exp_rnd", _exp_rnd, METH_VARARGS, NULL},
+    {"_exp10_rnd", _exp10_rnd, METH_VARARGS, NULL},
+    {"_ln_rnd", _ln_rnd, METH_VARARGS, NULL},
+    {"_log10_rnd", _log10_rnd, METH_VARARGS, NULL},
+    {"_pow_rnd", _pow_rnd, METH_VARARGS, NULL},
+    {"_pown_rnd", _pown_rnd, METH_VARARGS, NULL},
+    {"_rootn_rnd", _rootn_rnd, METH_VARARGS, NULL},
+    {"_compound_rnd", _compound_rnd, METH_VARARGS, NULL},
     {NULL, NULL, 0, NULL}
 };
 
