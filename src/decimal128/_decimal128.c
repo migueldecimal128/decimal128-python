@@ -1700,6 +1700,18 @@ static PyObject *Finance_cagr(PyObject *self, PyObject *args) {
     if (!_vof(p_obj, &p) || !_vof(f_obj, &f)) return NULL;
     long n = PyLong_AsLong(n_obj);
     if (PyErr_Occurred()) return NULL;
+    /* Precondition the core asserts via verify()->abort(): both values must be
+     * positive (n-th root of a ratio). Check here so a bad call raises a
+     * catchable ValueError instead of aborting the interpreter. */
+    D128 zero = d128_zero(false, 0);
+    if (!d128_isGreater(p, zero)) {
+        PyErr_SetString(PyExc_ValueError, "cagr: presentValue must be positive");
+        return NULL;
+    }
+    if (!d128_isGreater(f, zero)) {
+        PyErr_SetString(PyExc_ValueError, "cagr: futureValue must be positive");
+        return NULL;
+    }
     return _wrap(d128_cagr_tte(p, f, (int)n));
 }
 
@@ -1726,6 +1738,12 @@ static PyObject *Finance_irr(PyObject *self, PyObject *args) {
     int n;
     D128 *arr = _to_d128_array(cf_obj, &n);
     if (!arr) return NULL;
+    /* Core asserts count >= 2 via verify()->abort(); raise instead. */
+    if (n < 2) {
+        free(arr);
+        PyErr_SetString(PyExc_ValueError, "irr: need at least 2 cash flows");
+        return NULL;
+    }
     D128 r = d128_irr_tte(arr, n, guess, tol, (int)max_iter);
     free(arr);
     PyObject *res = _wrap(r);
@@ -1742,6 +1760,12 @@ static PyObject *Finance_irr_default(PyObject *self, PyObject *cf_obj) {
     int n;
     D128 *arr = _to_d128_array(cf_obj, &n);
     if (!arr) return NULL;
+    /* Core asserts count >= 2 via verify()->abort(); raise instead. */
+    if (n < 2) {
+        free(arr);
+        PyErr_SetString(PyExc_ValueError, "irr: need at least 2 cash flows");
+        return NULL;
+    }
     D128 r = d128_irr_tte(arr, n, guess, tol, 200);
     free(arr);
     PyObject *res = _wrap(r);
@@ -1760,6 +1784,18 @@ static PyObject *Finance_mirr(PyObject *self, PyObject *args) {
     int n;
     D128 *arr = _to_d128_array(cf_obj, &n);
     if (!arr) return NULL;
+    /* Core asserts at least one negative flow via verify()->abort() (else
+     * |PV_neg| = 0, divide by zero). Raise a catchable error instead. */
+    D128 zero = d128_zero(false, 0);
+    int has_negative = 0;
+    for (int i = 0; i < n; i++) {
+        if (d128_isLess(arr[i], zero)) { has_negative = 1; break; }
+    }
+    if (!has_negative) {
+        free(arr);
+        PyErr_SetString(PyExc_ValueError, "mirr: need at least one negative cash flow");
+        return NULL;
+    }
     D128 res = d128_mirr_tte(arr, n, f_rate, re_rate);
     free(arr);
     return _wrap(res);

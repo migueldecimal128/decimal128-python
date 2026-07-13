@@ -95,3 +95,26 @@ def test_rejects_non_decimal_operands():
         Finance.simple_interest(1000, D("0.05"), D("3"))
     with pytest.raises(TypeError):
         Finance.npv(D("0.1"), [D("-1000"), 500])
+
+
+# Caller-contract violations raise a catchable ValueError at the glue edge
+# rather than tripping the vendored core's verify() (which would abort the
+# process, or silently return garbage when built with VERIFY_ENABLED=0).
+
+def test_irr_requires_two_cash_flows():
+    with pytest.raises(ValueError):
+        Finance.irr_default([D("-1000")])
+    with pytest.raises(ValueError):
+        Finance.irr([D("-1000")], D("0.1"), D("1e-10"), 200)
+
+
+def test_mirr_requires_a_negative_cash_flow():
+    with pytest.raises(ValueError):
+        Finance.mirr([D("1000"), D("500")], D("0.1"), D("0.12"))
+
+
+def test_cagr_requires_positive_values():
+    with pytest.raises(ValueError):
+        Finance.cagr(D("0"), D("1210"), 2)
+    with pytest.raises(ValueError):
+        Finance.cagr(D("1000"), D("-1"), 2)
