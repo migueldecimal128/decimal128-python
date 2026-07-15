@@ -87,8 +87,12 @@ def test_context_fma_sqrt_intdiv_remainder():
     assert ctx.fma(D("2"), D("3"), D("4")) == D("10")     # 2*3 + 4
     assert ctx.square_root(D("4")) == D("2")
     assert ctx.integer_divide(D("7"), D("2")) == D("3")
-    assert ctx.remainder(D("7"), D("2")) == D("1")
+    assert ctx.remainder_trunc(D("7"), D("2")) == D("1")
     assert ctx.remainder_near(D("7"), D("2")) == D("-1")  # 7 - 4*2
+    # `%` and the instance methods mirror the context ops (remainderTrunc / remainderNear).
+    assert D("7") % D("2") == D("1")
+    assert D("7").remainder_trunc(D("2")) == D("1")
+    assert D("7").remainder_near(D("2")) == D("-1")
 
 
 def test_context_clear_flags():

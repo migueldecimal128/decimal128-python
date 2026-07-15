@@ -361,6 +361,15 @@ static PyObject *Decimal128_div(PyObject *v, PyObject *w) {
     return _wrap(res_v);
 }
 
+/* The `%` operator maps to the truncating (GDAS) remainder, matching C#/Kotlin/Rust. */
+static PyObject *Decimal128_mod(PyObject *v, PyObject *w) {
+    if (!Py_IS_TYPE(v, (PyTypeObject *)Decimal128Type) || !Py_IS_TYPE(w, (PyTypeObject *)Decimal128Type)) {
+        Py_RETURN_NOTIMPLEMENTED;
+    }
+    D128 res_v = d128_remainderTrunc(((Decimal128Object *)v)->_v, ((Decimal128Object *)w)->_v);
+    return _wrap(res_v);
+}
+
 static PyObject *Decimal128_neg(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
     return _wrap(d128_negate(self->_v));
 }
@@ -460,6 +469,18 @@ static PyObject *Decimal128_copy_sign(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
     return _wrap(d128_copySign(self->_v, ov));
+}
+
+static PyObject *Decimal128_remainder_near(Decimal128Object *self, PyObject *other) {
+    D128 ov;
+    if (!_vof(other, &ov)) return NULL;
+    return _wrap(d128_remainderNear(self->_v, ov));
+}
+
+static PyObject *Decimal128_remainder_trunc(Decimal128Object *self, PyObject *other) {
+    D128 ov;
+    if (!_vof(other, &ov)) return NULL;
+    return _wrap(d128_remainderTrunc(self->_v, ov));
 }
 
 static PyObject *Decimal128_same_quantum(Decimal128Object *self, PyObject *other) {
@@ -911,6 +932,8 @@ static PyMethodDef Decimal128_methods[] = {
     {"is_totally_ordered_below_or_equal_to", (PyCFunction)Decimal128_is_totally_ordered_below_or_equal_to, METH_O, NULL},
     {"is_totally_ordered_by_magnitude_below_or_equal_to", (PyCFunction)Decimal128_is_totally_ordered_by_magnitude_below_or_equal_to, METH_O, NULL},
     {"copy_sign", (PyCFunction)Decimal128_copy_sign, METH_O, NULL},
+    {"remainder_near", (PyCFunction)Decimal128_remainder_near, METH_O, NULL},
+    {"remainder_trunc", (PyCFunction)Decimal128_remainder_trunc, METH_O, NULL},
     {"same_quantum", (PyCFunction)Decimal128_same_quantum, METH_O, NULL},
     {"quantum_exponent", (PyCFunction)Decimal128_quantum_exponent, METH_NOARGS, NULL},
     {"next_up", (PyCFunction)Decimal128_next_up, METH_NOARGS, NULL},
@@ -1142,7 +1165,7 @@ CTX_BINOP(divide, d128_divide_ctx)
 CTX_UNOP(square_root, d128_sqrt_ctx)
 CTX_UNOP(square, d128_square_ctx)
 CTX_BINOP(integer_divide, d128_divideInteger_ctx)
-CTX_BINOP(remainder, d128_remainderTrunc_ctx)
+CTX_BINOP(remainder_trunc, d128_remainderTrunc_ctx)
 CTX_BINOP(remainder_near, d128_remainderNear_ctx)
 
 static PyObject *DecimalContext_fma(DecimalContextObject *self, PyObject *args) {
@@ -1416,7 +1439,7 @@ static PyMethodDef DecimalContext_methods[] = {
     {"square_root", (PyCFunction)DecimalContext_square_root, METH_VARARGS, NULL},
     {"square", (PyCFunction)DecimalContext_square, METH_VARARGS, NULL},
     {"integer_divide", (PyCFunction)DecimalContext_integer_divide, METH_VARARGS, NULL},
-    {"remainder", (PyCFunction)DecimalContext_remainder, METH_VARARGS, NULL},
+    {"remainder_trunc", (PyCFunction)DecimalContext_remainder_trunc, METH_VARARGS, NULL},
     {"remainder_near", (PyCFunction)DecimalContext_remainder_near, METH_VARARGS, NULL},
     {"compare", (PyCFunction)DecimalContext_compare, METH_VARARGS, NULL},
     {"compare_signaling", (PyCFunction)DecimalContext_compare_signaling, METH_VARARGS, NULL},
@@ -1863,6 +1886,7 @@ static PyType_Slot Decimal128_slots[] = {
     {Py_nb_subtract, Decimal128_sub},
     {Py_nb_multiply, Decimal128_mul},
     {Py_nb_true_divide, Decimal128_div},
+    {Py_nb_remainder, Decimal128_mod},
     {Py_nb_negative, Decimal128_neg},
     {Py_nb_positive, Decimal128_pos},
     {Py_nb_absolute, Decimal128_abs_slot},

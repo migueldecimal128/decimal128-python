@@ -254,7 +254,7 @@ def _plan(case, ctx):
     if op == "remaindernear":
         return binop(True, ctx.remainder_near)
     if op == "remainder":
-        return binop(True, ctx.remainder)
+        return binop(True, ctx.remainder_trunc)
     if op == "divideint":
         return binop(True, ctx.integer_divide)
     if op == "max":
