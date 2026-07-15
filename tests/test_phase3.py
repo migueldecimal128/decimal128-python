@@ -9,7 +9,7 @@ from decimal128 import (
     Rounding,
     DecimalFlags,
     DecimalComparison,
-    IEEEClass,
+    DecimalClass,
     DecimalStyle,
 )
 
@@ -56,15 +56,15 @@ def test_classification_predicates():
     assert D("1.5").is_canonical
 
 
-def test_ieee_class():
-    assert D("sNaN").ieee_class is IEEEClass.SIGNALING_NAN
-    assert D("NaN").ieee_class is IEEEClass.QUIET_NAN
-    assert D("-Infinity").ieee_class is IEEEClass.NEGATIVE_INFINITY
-    assert D("-1.5").ieee_class is IEEEClass.NEGATIVE_NORMAL
-    assert D("-0").ieee_class is IEEEClass.NEGATIVE_ZERO
-    assert D("0").ieee_class is IEEEClass.POSITIVE_ZERO
-    assert D("1.5").ieee_class is IEEEClass.POSITIVE_NORMAL
-    assert D("Infinity").ieee_class is IEEEClass.POSITIVE_INFINITY
+def test_decimal_class():
+    assert D("sNaN").decimal_class is DecimalClass.SIGNALING_NAN
+    assert D("NaN").decimal_class is DecimalClass.QUIET_NAN
+    assert D("-Infinity").decimal_class is DecimalClass.NEGATIVE_INFINITY
+    assert D("-1.5").decimal_class is DecimalClass.NEGATIVE_NORMAL
+    assert D("-0").decimal_class is DecimalClass.NEGATIVE_ZERO
+    assert D("0").decimal_class is DecimalClass.POSITIVE_ZERO
+    assert D("1.5").decimal_class is DecimalClass.POSITIVE_NORMAL
+    assert D("Infinity").decimal_class is DecimalClass.POSITIVE_INFINITY
 
 
 # --- min / max family -----------------------------------------------------

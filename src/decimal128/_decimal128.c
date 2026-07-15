@@ -25,7 +25,7 @@ static PyObject *LocalContextType = NULL;
 static PyObject *RoundingClass = NULL;
 static PyObject *DecimalFlagsClass = NULL;
 static PyObject *DecimalComparisonClass = NULL;
-static PyObject *IEEEClassClass = NULL;
+static PyObject *DecimalClassClass = NULL;
 static PyObject *DecimalStyleClass = NULL;
 static PyObject *AmortizationRowClass = NULL;
 
@@ -412,9 +412,9 @@ PROP_CHECK(is_negative, d128_isNegative)
 PROP_CHECK(fits_int64, d128_fitsInt64)
 PROP_CHECK(fits_uint64, d128_fitsUInt64)
 
-static PyObject *Decimal128_ieee_class(Decimal128Object *self, void *closure) {
+static PyObject *Decimal128_decimal_class(Decimal128Object *self, void *closure) {
     int cls = d128_ieeeClass(self->_v);
-    return PyObject_CallFunction(IEEEClassClass, "i", cls);
+    return PyObject_CallFunction(DecimalClassClass, "i", cls);
 }
 
 static int _signum_to_cmp(int n) {
@@ -970,7 +970,7 @@ static PyGetSetDef Decimal128_getset[] = {
     {"is_negative", (getter)Decimal128_is_negative, NULL, NULL, NULL},
     {"fits_int64", (getter)Decimal128_fits_int64, NULL, NULL, NULL},
     {"fits_uint64", (getter)Decimal128_fits_uint64, NULL, NULL, NULL},
-    {"ieee_class", (getter)Decimal128_ieee_class, NULL, NULL, NULL},
+    {"decimal_class", (getter)Decimal128_decimal_class, NULL, NULL, NULL},
     {NULL, NULL, NULL, NULL, NULL}
 };
 
@@ -1979,7 +1979,7 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     Py_DECREF(cmp_args);
     PyModule_AddObject(m, "DecimalComparison", DecimalComparisonClass);
 
-    /* IEEEClass enum */
+    /* DecimalClass enum */
     PyObject *ieee_dict = PyDict_New();
     PyDict_SetItemString(ieee_dict, "SIGNALING_NAN", PyLong_FromLong(0));
     PyDict_SetItemString(ieee_dict, "QUIET_NAN", PyLong_FromLong(1));
@@ -1991,11 +1991,11 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     PyDict_SetItemString(ieee_dict, "POSITIVE_SUBNORMAL", PyLong_FromLong(7));
     PyDict_SetItemString(ieee_dict, "POSITIVE_NORMAL", PyLong_FromLong(8));
     PyDict_SetItemString(ieee_dict, "POSITIVE_INFINITY", PyLong_FromLong(9));
-    PyObject *ieee_args = PyTuple_Pack(2, PyUnicode_FromString("IEEEClass"), ieee_dict);
-    IEEEClassClass = PyObject_CallObject(IntEnum, ieee_args);
+    PyObject *ieee_args = PyTuple_Pack(2, PyUnicode_FromString("DecimalClass"), ieee_dict);
+    DecimalClassClass = PyObject_CallObject(IntEnum, ieee_args);
     Py_DECREF(ieee_dict);
     Py_DECREF(ieee_args);
-    PyModule_AddObject(m, "IEEEClass", IEEEClassClass);
+    PyModule_AddObject(m, "DecimalClass", DecimalClassClass);
 
     /* DecimalStyle enum */
     PyObject *style_dict = PyDict_New();

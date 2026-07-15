@@ -302,7 +302,7 @@ def _plan(case, ctx):
         return ("dec", ctx.scaleb(x, n), A, True)
     if op == "ieeeclass":
         x = dec0(0)
-        return ("skip",) if x is None else ("int", int(x.ieee_class), False)
+        return ("skip",) if x is None else ("int", int(x.decimal_class), False)
     if op == "quantexp":
         x = dec0(0)
         return ("skip",) if x is None else ("int", ctx.quantum_exponent(x), True)
