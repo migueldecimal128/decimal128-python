@@ -5,8 +5,8 @@
 
 include LICENSE README.md pyproject.toml setup.py MANIFEST.in
 
-# The Cython sources (not auto-included by setuptools).
-recursive-include src/decimal128 *.pyx *.pxd
+# The hand-written C extension source.
+include src/decimal128/_decimal128.c
 
 # The vendored decimal128-c engine: only core/ + primitive/ sources + headers.
 include vendor/decimal128-c/LICENSE

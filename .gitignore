@@ -178,8 +178,6 @@ dmypy.json
 # pytype static type analyzer
 .pytype/
 
-# Cython debug symbols
-cython_debug/
 
 # PyCharm
 #   JetBrains specific template is maintained in a separate JetBrains.gitignore that can
@@ -217,8 +215,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# decimal128: Cython-generated C (regenerated from .pyx at build time)
-src/decimal128/_decimal128.c
+# decimal128: _decimal128.c is the hand-written C extension source — TRACKED, do NOT ignore.
 
 # telco benchmark run output
 telco.out*

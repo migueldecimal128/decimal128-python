@@ -2,7 +2,8 @@
 
 A first-class, immutable `Decimal128` Python type that **wraps the C core**
 ([`decimal128-c`](https://github.com/migueldecimal128/decimal128-c)) through its
-public umbrella header `decimal128.h` via **Cython** — not a reimplementation.
+public umbrella header `decimal128.h` via a **hand-written C extension** (CPython
+Limited API / `abi3`) — not a reimplementation.
 
 IEEE 754-2019 decimal128: 34 significant digits, exponent range 10⁻⁶¹⁴³…10⁶¹⁴⁴,
 correctly-rounded arithmetic and elementary functions.

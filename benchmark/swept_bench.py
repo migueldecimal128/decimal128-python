@@ -3,7 +3,7 @@
 
 Reads the shared swept corpus (resources/swept/<profile>/<band>.txt — the SAME
 canonical-decimal-string operands every port parses), builds the operand arrays
-with the Cython wrapper Decimal128 and, for add/sub/mul/div, ALSO with the stdlib
+with the decimal128 C-extension Decimal128 and, for add/sub/mul/div, ALSO with the stdlib
 decimal.Decimal idiom peer (IEEE decimal128-parity context: prec=34, HALF_EVEN),
 then times each op over the 4096-operand distribution (min-over-reps), reporting
 ns/op = elapsed / count.
