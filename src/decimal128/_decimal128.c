@@ -442,14 +442,14 @@ static PyObject *Decimal128_compare(Decimal128Object *self, PyObject *other) {
 static PyObject *Decimal128_total_ordering(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    int cmp = _signum_to_cmp(compareTotalOrder(self->_v, ov));
+    int cmp = _signum_to_cmp(d128_compareTotal(self->_v, ov));
     return PyObject_CallFunction(DecimalComparisonClass, "i", cmp);
 }
 
 static PyObject *Decimal128_total_magnitude_ordering(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    int cmp = _signum_to_cmp(compareTotalOrderMag(self->_v, ov));
+    int cmp = _signum_to_cmp(d128_compareTotalMag(self->_v, ov));
     return PyObject_CallFunction(DecimalComparisonClass, "i", cmp);
 }
 
