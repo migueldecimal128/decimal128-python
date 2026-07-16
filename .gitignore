@@ -219,3 +219,6 @@ __marimo__/
 
 # telco benchmark run output
 telco.out*
+
+# macOS
+.DS_Store
