@@ -206,6 +206,20 @@ def _plan(case, ctx):
         v = (Decimal128.from_bid64(n) if op == "from_bid64"
              else Decimal128.from_dpd64(n))
         return ("dec", v, A, False)
+    if op == "parse":
+        # Strict parse (decimal character sequence -> Decimal128) through the
+        # public failable parse. Native-only; the operand is the RAW string
+        # (NOT via _decode -- a failure case is deliberately un-decodable), and a
+        # `FAIL` result asserts the strict parse rejects it (returns None).
+        raw = _op_at(case, 0)
+        parsed = Decimal128.parse(raw)
+        if case.result == "FAIL":
+            if parsed is None:
+                return ("pass",)
+            return ("fail", "parse: '%s' should have failed to parse" % raw)
+        if parsed is None:
+            return ("fail", "parse: '%s' unexpectedly failed to parse" % raw)
+        return ("dec", parsed, A, False)
     if op == "add":
         return binop(True, ctx.add)
     if op == "subtract":
@@ -579,6 +593,14 @@ def _evaluate(case, out):
     kind = plan[0]
     if kind == "skip":
         out.skipped += 1
+    elif kind == "pass":
+        # An unconditional pass the arm already adjudicated (e.g. the strict
+        # parse correctly rejected a malformed string -- no value/flag column).
+        out.passed += 1
+    elif kind == "fail":
+        out.failed += 1
+        if len(out.failures) < FAILURE_CAP:
+            out.failures.append("[%s] %s" % (case.source, plan[1]))
     elif kind == "dec":
         _compare_dec(case, plan[1], plan[2], ctx, plan[3], out)
     elif kind == "decrnd":
