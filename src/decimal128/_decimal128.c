@@ -810,6 +810,31 @@ static int64_t _toint_signal_dispatch(int rnd, D128 x, Context *c) {
     else return d128_toInt64TiesToEvenSignalInexact_ctxnull(x, c);
 }
 
+/* Directed unsigned conversion helpers (mirror of the signed _toint_* family) */
+static uint64_t _touint_dispatch(int rnd, D128 x) {
+    if (rnd == 1) return d128_toUInt64TiesToAway_ctxnull(x, NULL);
+    else if (rnd == 2) return d128_toUInt64TowardZero_ctxnull(x, NULL);
+    else if (rnd == 3) return d128_toUInt64TowardPositive_ctxnull(x, NULL);
+    else if (rnd == 4) return d128_toUInt64TowardNegative_ctxnull(x, NULL);
+    else return d128_toUInt64TiesToEven_ctxnull(x, NULL);
+}
+
+static uint64_t _touint_dispatch_ctx(int rnd, D128 x, Context *c) {
+    if (rnd == 1) return d128_toUInt64TiesToAway_ctxnull(x, c);
+    else if (rnd == 2) return d128_toUInt64TowardZero_ctxnull(x, c);
+    else if (rnd == 3) return d128_toUInt64TowardPositive_ctxnull(x, c);
+    else if (rnd == 4) return d128_toUInt64TowardNegative_ctxnull(x, c);
+    else return d128_toUInt64TiesToEven_ctxnull(x, c);
+}
+
+static uint64_t _touint_signal_dispatch(int rnd, D128 x, Context *c) {
+    if (rnd == 1) return d128_toUInt64TiesToAwaySignalInexact_ctxnull(x, c);
+    else if (rnd == 2) return d128_toUInt64TowardZeroSignalInexact_ctxnull(x, c);
+    else if (rnd == 3) return d128_toUInt64TowardPositiveSignalInexact_ctxnull(x, c);
+    else if (rnd == 4) return d128_toUInt64TowardNegativeSignalInexact_ctxnull(x, c);
+    else return d128_toUInt64TiesToEvenSignalInexact_ctxnull(x, c);
+}
+
 /* Directed arithmetic helpers called by Rounding enum methods */
 static PyObject *_add_rnd(PyObject *self, PyObject *args) {
     PyObject *a_obj, *b_obj;
@@ -872,6 +897,15 @@ static PyObject *_toint_rnd(PyObject *self, PyObject *args) {
     D128 av;
     if (!_vof(a_obj, &av)) return NULL;
     return PyLong_FromLongLong(_toint_dispatch(rnd, av));
+}
+
+static PyObject *_touint_rnd(PyObject *self, PyObject *args) {
+    PyObject *a_obj;
+    int rnd;
+    if (!PyArg_ParseTuple(args, "Oi", &a_obj, &rnd)) return NULL;
+    D128 av;
+    if (!_vof(a_obj, &av)) return NULL;
+    return PyLong_FromUnsignedLongLong(_touint_dispatch(rnd, av));
 }
 
 /* Directed (flag-free) math family: module-level `_<op>_rnd` functions that take
@@ -1281,6 +1315,40 @@ static PyObject *DecimalContext_convert_to_integer_signaling_inexact(DecimalCont
     return PyLong_FromLongLong(r);
 }
 
+static PyObject *DecimalContext_convert_to_unsigned_integer(DecimalContextObject *self, PyObject *args) {
+    PyObject *a_obj;
+    if (!PyArg_ParseTuple(args, "O", &a_obj)) return NULL;
+    D128 av;
+    if (!_vof(a_obj, &av)) return NULL;
+    Flags f = flags_make();
+    Context c = context_make(self->rounding, &f);
+    uint64_t r = _touint_dispatch_ctx(self->rounding, av, &c);
+    self->flags |= f.bits;
+    int trapped = f.bits & self->traps;
+    if (trapped) {
+        _raise_traps(trapped);
+        return NULL;
+    }
+    return PyLong_FromUnsignedLongLong(r);
+}
+
+static PyObject *DecimalContext_convert_to_unsigned_integer_signaling_inexact(DecimalContextObject *self, PyObject *args) {
+    PyObject *a_obj;
+    if (!PyArg_ParseTuple(args, "O", &a_obj)) return NULL;
+    D128 av;
+    if (!_vof(a_obj, &av)) return NULL;
+    Flags f = flags_make();
+    Context c = context_make(self->rounding, &f);
+    uint64_t r = _touint_signal_dispatch(self->rounding, av, &c);
+    self->flags |= f.bits;
+    int trapped = f.bits & self->traps;
+    if (trapped) {
+        _raise_traps(trapped);
+        return NULL;
+    }
+    return PyLong_FromUnsignedLongLong(r);
+}
+
 CTX_BINOP(quantize, d128_quantize_ctx)
 
 static PyObject *DecimalContext_strip_trailing_zeros(DecimalContextObject *self, PyObject *args) {
@@ -1454,6 +1522,8 @@ static PyMethodDef DecimalContext_methods[] = {
     {"round_to_integral", (PyCFunction)DecimalContext_round_to_integral, METH_VARARGS, NULL},
     {"convert_to_integer", (PyCFunction)DecimalContext_convert_to_integer, METH_VARARGS, NULL},
     {"convert_to_integer_signaling_inexact", (PyCFunction)DecimalContext_convert_to_integer_signaling_inexact, METH_VARARGS, NULL},
+    {"convert_to_unsigned_integer", (PyCFunction)DecimalContext_convert_to_unsigned_integer, METH_VARARGS, NULL},
+    {"convert_to_unsigned_integer_signaling_inexact", (PyCFunction)DecimalContext_convert_to_unsigned_integer_signaling_inexact, METH_VARARGS, NULL},
     {"quantize", (PyCFunction)DecimalContext_quantize, METH_VARARGS, NULL},
     {"strip_trailing_zeros", (PyCFunction)DecimalContext_strip_trailing_zeros, METH_VARARGS, NULL},
     {"logb", (PyCFunction)DecimalContext_logb, METH_VARARGS, NULL},
@@ -1858,6 +1928,7 @@ static PyMethodDef module_methods[] = {
     {"_quantize_rnd", _quantize_rnd, METH_VARARGS, NULL},
     {"_rti_rnd", _rti_rnd, METH_VARARGS, NULL},
     {"_toint_rnd", _toint_rnd, METH_VARARGS, NULL},
+    {"_touint_rnd", _touint_rnd, METH_VARARGS, NULL},
     {"_sqrt_rnd", _sqrt_rnd, METH_VARARGS, NULL},
     {"_square_rnd", _square_rnd, METH_VARARGS, NULL},
     {"_fma_rnd", _fma_rnd, METH_VARARGS, NULL},

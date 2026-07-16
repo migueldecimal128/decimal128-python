@@ -80,6 +80,10 @@ def _Rounding_convert_to_integer(self, a):
     from ._decimal128 import _toint_rnd
     return _toint_rnd(a, self.value)
 
+def _Rounding_convert_to_unsigned_integer(self, a):
+    from ._decimal128 import _touint_rnd
+    return _touint_rnd(a, self.value)
+
 # Math family on the rounding direction (flag-free): operands positional, rounding
 # is the receiver — the no-flag counterpart of the DecimalContext math.
 def _Rounding_square_root(self, a):
@@ -133,6 +137,7 @@ Rounding.divide = _Rounding_divide
 Rounding.quantize = _Rounding_quantize
 Rounding.round_to_integral = _Rounding_round_to_integral
 Rounding.convert_to_integer = _Rounding_convert_to_integer
+Rounding.convert_to_unsigned_integer = _Rounding_convert_to_unsigned_integer
 Rounding.square_root = _Rounding_square_root
 Rounding.square = _Rounding_square
 Rounding.fma = _Rounding_fma

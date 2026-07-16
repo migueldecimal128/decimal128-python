@@ -27,13 +27,19 @@ _SIGNALING_PREDICATES = frozenset([
     "sig_greater", "sig_greater_equal", "sig_greater_unordered", "sig_less",
     "sig_less_equal", "sig_less_unordered", "sig_not_greater", "sig_not_less",
 ])
-_TO_INT64_DIRECTION = {
+_TO_INTEGER_DIRECTION = {
     "to_int64_rnint": Rounding.TIES_TO_EVEN, "to_int64_xrnint": Rounding.TIES_TO_EVEN,
     "to_int64_rninta": Rounding.TIES_TO_AWAY,
     "to_int64_xrninta": Rounding.TIES_TO_AWAY,
     "to_int64_ceil": Rounding.TOWARD_POSITIVE, "to_int64_xceil": Rounding.TOWARD_POSITIVE,
     "to_int64_floor": Rounding.TOWARD_NEGATIVE, "to_int64_xfloor": Rounding.TOWARD_NEGATIVE,
     "to_int64_int": Rounding.TOWARD_ZERO, "to_int64_xint": Rounding.TOWARD_ZERO,
+    "to_uint64_rnint": Rounding.TIES_TO_EVEN, "to_uint64_xrnint": Rounding.TIES_TO_EVEN,
+    "to_uint64_rninta": Rounding.TIES_TO_AWAY,
+    "to_uint64_xrninta": Rounding.TIES_TO_AWAY,
+    "to_uint64_ceil": Rounding.TOWARD_POSITIVE, "to_uint64_xceil": Rounding.TOWARD_POSITIVE,
+    "to_uint64_floor": Rounding.TOWARD_NEGATIVE, "to_uint64_xfloor": Rounding.TOWARD_NEGATIVE,
+    "to_uint64_int": Rounding.TOWARD_ZERO, "to_uint64_xint": Rounding.TOWARD_ZERO,
 }
 _FORMAT_OPS = frozenset(["tosci", "toeng", "toexp", "toraw"])
 _MIN_MAX_NUMBER = frozenset(["max", "min", "maxmag", "minmag"])
@@ -326,25 +332,19 @@ def _plan(case, ctx):
     if op in ("to_int64_xrnint", "to_int64_xrninta", "to_int64_xceil",
               "to_int64_xfloor", "to_int64_xint"):
         return int_op(ctx.convert_to_integer_signaling_inexact)
-    if op == "to_uint64_int":
-        # Toward-zero convert-to-uint64. The public surface exposes only the
-        # EXACT unsigned conversion (Decimal128.to_uint64, which rejects a
-        # fractional value); truncating first with a toward-zero round-to-integral
-        # reproduces the core's toward-zero conversion faithfully (truncating an
-        # already-integral value is idempotent). An out-of-range / negative / NaN /
-        # Infinity input raises, which is the invalid ('i'-flag) case. The exact
-        # method carries no context, so the invalid flag is unobservable here ->
-        # check_flags=False; _compare_int still gates the value don't-care on the
-        # expected 'i' flag, and parses the (possibly > int64) expected as a
-        # Python int.
-        x = dec0(0)
-        if x is None:
-            return ("skip",)
-        try:
-            v = Rounding.TOWARD_ZERO.round_to_integral(x).to_uint64()
-        except (OverflowError, ValueError):
-            v = 0  # implementation-defined invalid sentinel (our core returns 0)
-        return ("int", v, False)
+    # Directed unsigned convert-to-integer (the full family; direction is carried
+    # on ctx.rounding via _TO_INTEGER_DIRECTION). The core returns 0 on an invalid
+    # conversion (NaN/Infinity/negative/>= 2^64) and raises invalidOperation; with
+    # no traps, the value is 0 and _compare_int allows the value mismatch whenever
+    # the expected 'i' flag is set. Python ints are arbitrary-precision, so the
+    # expected (up to 2^64-1) and the returned uint compare directly -- no separate
+    # fixed-width unsigned compare path is needed (unlike Swift's compareUInt).
+    if op in ("to_uint64_rnint", "to_uint64_rninta", "to_uint64_ceil",
+              "to_uint64_floor", "to_uint64_int"):
+        return int_op(ctx.convert_to_unsigned_integer)
+    if op in ("to_uint64_xrnint", "to_uint64_xrninta", "to_uint64_xceil",
+              "to_uint64_xfloor", "to_uint64_xint"):
+        return int_op(ctx.convert_to_unsigned_integer_signaling_inexact)
     if op == "fitsint64":
         return pred(lambda x: x.fits_int64)
     if op == "fitsuint64":
@@ -585,7 +585,7 @@ def _evaluate(case, out):
         return
 
     ctx = DecimalContext(rounding=case.rounding, traps=_NO_TRAPS)
-    direction = _TO_INT64_DIRECTION.get(case.operation)
+    direction = _TO_INTEGER_DIRECTION.get(case.operation)
     if direction is not None:
         ctx.rounding = direction
 
