@@ -5,7 +5,7 @@ Reads the shared swept corpus (resources/swept/<profile>/<band>.txt — the SAME
 canonical-decimal-string operands every port parses), builds the operand arrays
 with the decimal128 C-extension Decimal128 and, for add/sub/mul/div, ALSO with the stdlib
 decimal.Decimal idiom peer (IEEE decimal128-parity context: prec=34, HALF_EVEN),
-then times each op over the 4096-operand distribution (min-over-reps), reporting
+then times each op over the 4096-operand distribution (median-over-reps), reporting
 ns/op = elapsed / count.
 
 Env:
@@ -21,6 +21,7 @@ TRUE fused FMA peer via Decimal.fma (one rounding), paired against d128's FN/FF.
 """
 import os, sys, json
 from timeit import Timer
+from statistics import median
 from operator import add as _add, sub as _sub, mul as _mul, truediv as _div
 import decimal
 from decimal import Decimal, Context, ROUND_HALF_EVEN
@@ -48,7 +49,11 @@ DIV    = {"CD", "WD", "XD", "ET", "PT"}
 FMAB   = {"FN", "FF"}
 OPS    = {"add": _add, "sub": _sub, "mul": _mul, "div": _div}
 
-REPS = 7
+# Median (not min) is the cross-port estimator: robust to the one-sided right tail of
+# scheduler/interrupt contamination without reporting an unachievable best case,
+# matching Google Benchmark's median aggregate. Odd rep count ⇒ statistics.median
+# returns a true single order statistic (no averaging of the two central samples).
+REPS = 15
 
 
 def load(profile, band):
@@ -64,11 +69,11 @@ def load(profile, band):
 
 
 def measure(one_pass, count):
-    """ns/op: autorange to >=0.2 s, min over REPS, divide by ops-per-pass."""
+    """ns/op: autorange to >=0.2 s, MEDIAN over REPS, divide by ops-per-pass."""
     t = Timer(one_pass)
     n, _ = t.autorange()
-    best = min(t.repeat(number=n, repeat=REPS))
-    return best / (n * count) * 1e9
+    med = median(t.repeat(number=n, repeat=REPS))
+    return med / (n * count) * 1e9
 
 
 def bench_binop(func, operands):
