@@ -38,12 +38,17 @@ CORPUS = os.path.join(REPO, "resources", "swept")
 
 # Same band sets / dispatch as every other port's swept harness.
 PROFILE_BANDS = {
-    "P-gen": ["SQ", "NQ", "MQ", "OQ", "FQ", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT"],
+    "P-gen": ["SQ_ss", "SQ_os", "NQ_ss", "NQ_os", "MQ_ss", "MQ_os", "OQ_ss", "OQ_os",
+              "FQ_ss", "FQ_os", "CP", "WP", "XP", "CD", "WD", "XD", "ET", "PT"],
     "P-fin": ["MIX", "CP", "WP", "CD", "WD", "ET", "PT"],
-    "P-max": ["SQ", "OQ", "FQ", "XP", "XD"],
+    "P-max": ["SQ_ss", "SQ_os", "OQ_ss", "OQ_os", "FQ_ss", "FQ_os", "XP", "XD"],
     "FMA":   ["FN", "FF"],
 }
-ADDSUB = {"SQ", "NQ", "MQ", "OQ", "FQ", "MIX"}   # feed BOTH add and sub
+# Add/sub alignment bands are sign-split dataset pairs (AddSubSignSplitWorkOrder):
+# <band>_ss (same-sign) / <band>_os (opposite-sign), identical magnitudes; each
+# runs on BOTH add and sub so every cell is one path. MIX stays blended by design.
+ADDSUB = {"SQ_ss", "SQ_os", "NQ_ss", "NQ_os", "MQ_ss", "MQ_os",
+          "OQ_ss", "OQ_os", "FQ_ss", "FQ_os", "MIX"}   # feed BOTH add and sub
 MUL    = {"CP", "WP", "XP"}
 DIV    = {"CD", "WD", "XD", "ET", "PT"}
 FMAB   = {"FN", "FF"}
@@ -113,14 +118,15 @@ def main():
                              ns=round(bench_fma(Decimal.fma, dc_ops), 2), run=run))
             continue
         ops = ["add", "sub"] if band in ADDSUB else (["mul"] if band in MUL else ["div"])
+        cat = band.replace("_", "")   # store cat: "SQ_ss" -> "SQss"
         d_ops  = [(Decimal128(x), Decimal128(y)) for x, y in rows]
         dc_ops = [(Decimal(x), Decimal(y)) for x, y in rows]
         for op in ops:
             f = OPS[op]
-            recs.append(dict(lang="python", impl="d128", op=op, cat=band,
+            recs.append(dict(lang="python", impl="d128", op=op, cat=cat,
                              profile=profile, arch="arm64", mode="thru",
                              ns=round(bench_binop(f, d_ops), 2), run=run))
-            recs.append(dict(lang="python", impl="decimal.Decimal", op=op, cat=band,
+            recs.append(dict(lang="python", impl="decimal.Decimal", op=op, cat=cat,
                              profile=profile, arch="arm64", mode="thru",
                              ns=round(bench_binop(f, dc_ops), 2), run=run))
 
