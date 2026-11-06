@@ -7,7 +7,7 @@ name = "decimal128"
 version = "0.1.0"
 description = "A first-class, immutable Decimal128 type wrapping the decimal128-c core"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.14"
 license = { text = "MIT" }
 authors = [{ name = "Miguel", email = "miguel@decimal128.com" }]
 keywords = ["decimal", "decimal128", "ieee754", "fixed-point", "arbitrary-precision"]
@@ -38,7 +38,8 @@ where = ["src"]
 # 128-bit integer type entirely. PyPy is not targeted. (PythonWrapperPort.md Section 8.)
 [tool.cibuildwheel]
 build-frontend = "build"
-skip = ["pp*", "*-win32", "*_i686", "*-win_amd64"]
+# cp3??t = free-threaded CPython: the Limited API / abi3 is unavailable there.
+skip = ["pp*", "*-win32", "*_i686", "*-win_amd64", "cp3??t-*"]
 test-requires = "pytest"
 # The Rosetta corpora are not in the wheel; that test self-skips if absent.
 test-command = "pytest {project}/tests"
@@ -50,4 +51,4 @@ archs = ["x86_64", "arm64"]
 archs = ["x86_64", "aarch64"]
 
 [tool.distutils.bdist_wheel]
-py_limited_api = "cp39"
+py_limited_api = "cp314"

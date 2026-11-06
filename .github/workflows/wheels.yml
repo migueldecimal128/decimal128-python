@@ -37,7 +37,7 @@ jobs:
           platforms: arm64
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v2.21
+        uses: pypa/cibuildwheel@v4.3.5
         # Matrix archs / skips / test command come from [tool.cibuildwheel].
 
       - uses: actions/upload-artifact@v4
