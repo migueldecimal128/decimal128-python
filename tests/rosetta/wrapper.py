@@ -9,7 +9,7 @@ from decimal128 import (
     Decimal128, DecimalContext, Rounding, DecimalComparison, DecimalStyle, DecimalFlags,
 )
 
-from . import dectest, fptest, intel, native
+from . import dectest, fptest, intel, native, native_corpus
 from .case import DECTEST, FPTEST, INTEL
 from .skips import DECTEST_SKIPS, INTEL_SKIPS
 
@@ -634,11 +634,12 @@ def run_all_wrapper(resources_root):
         _evaluate(case, out)
     # Native corpus — the sole vectors exercising pow / pown / rootn / compound
     # (no dectest/Intel op for them), so these drive the newly-surfaced wrapper
-    # math methods through both the _ctx and _rnd surfaces.
+    # math methods through both the _ctx and _rnd surfaces. The files are
+    # native.index minus this port's exclusions (native_corpus).
     native_dir = os.path.join(resources_root, "native")
-    for name in sorted(os.listdir(native_dir)):
-        if not name.endswith(".txt"):
-            continue
+    sel = native_corpus.selection(resources_root, "wrapper")
+    native_corpus.report("wrapper", sel)
+    for name in sel.run:
         with open(os.path.join(native_dir, name), encoding="utf-8", errors="replace") as f:
             text = f.read()
         for case in native.parse(text):
