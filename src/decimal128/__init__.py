@@ -141,6 +141,18 @@ Rounding.convert_to_unsigned_integer = _Rounding_convert_to_unsigned_integer
 Rounding.square_root = _Rounding_square_root
 Rounding.square = _Rounding_square
 Rounding.fma = _Rounding_fma
+# The documented accuracy gap of the transcendentals (D48CWorkOrder.md C-9), as
+# on the Decimal128 / DecimalContext methods.
+_TRANSCENDENTAL_GAP_DOC = (
+    "Correctly rounded, except that for arguments very close to 1 (for `exp` and "
+    "`exp10`, very close to 0) the result can be 1 ulp off, almost always in a "
+    "directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\")."
+)
+for _f in (_Rounding_exp, _Rounding_exp10, _Rounding_ln, _Rounding_log10,
+           _Rounding_pow, _Rounding_pown, _Rounding_rootn):
+    _f.__doc__ = _TRANSCENDENTAL_GAP_DOC
+del _f
+
 Rounding.exp = _Rounding_exp
 Rounding.exp10 = _Rounding_exp10
 Rounding.ln = _Rounding_ln

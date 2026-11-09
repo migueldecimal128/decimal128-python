@@ -959,6 +959,12 @@ static PyObject *_fma_rnd(PyObject *self, PyObject *args) {
 }
 
 /* Method Tables */
+/* The documented accuracy gap of the transcendentals (D48CWorkOrder.md C-9; the
+ * sentence every port's wrapper carries): docstring of exp, exp10, ln, log10,
+ * pow, pown and rootn on Decimal128 and DecimalContext (Rounding: __init__.py). */
+PyDoc_STRVAR(transcendental_gap_doc,
+    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+
 static PyMethodDef Decimal128_methods[] = {
     {"compare", (PyCFunction)Decimal128_compare, METH_O, NULL},
     {"total_ordering", (PyCFunction)Decimal128_total_ordering, METH_O, NULL},
@@ -980,13 +986,13 @@ static PyMethodDef Decimal128_methods[] = {
     {"sqrt", (PyCFunction)Decimal128_sqrt, METH_NOARGS, NULL},
     {"square", (PyCFunction)Decimal128_square, METH_NOARGS, NULL},
     {"fma", (PyCFunction)Decimal128_fma, METH_VARARGS, NULL},
-    {"exp", (PyCFunction)Decimal128_exp, METH_NOARGS, NULL},
-    {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, NULL},
-    {"ln", (PyCFunction)Decimal128_ln, METH_NOARGS, NULL},
-    {"log10", (PyCFunction)Decimal128_log10, METH_NOARGS, NULL},
-    {"pow", (PyCFunction)Decimal128_pow, METH_O, NULL},
-    {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, NULL},
-    {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, NULL},
+    {"exp", (PyCFunction)Decimal128_exp, METH_NOARGS, transcendental_gap_doc},
+    {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, transcendental_gap_doc},
+    {"ln", (PyCFunction)Decimal128_ln, METH_NOARGS, transcendental_gap_doc},
+    {"log10", (PyCFunction)Decimal128_log10, METH_NOARGS, transcendental_gap_doc},
+    {"pow", (PyCFunction)Decimal128_pow, METH_O, transcendental_gap_doc},
+    {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, transcendental_gap_doc},
+    {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, transcendental_gap_doc},
     {"compound", (PyCFunction)Decimal128_compound, METH_VARARGS, NULL},
     {"to_string", (PyCFunction)Decimal128_to_string, METH_VARARGS, NULL},
     {"to_bid128", (PyCFunction)Decimal128_to_bid128, METH_NOARGS, NULL},
@@ -1528,13 +1534,13 @@ static PyMethodDef DecimalContext_methods[] = {
     {"strip_trailing_zeros", (PyCFunction)DecimalContext_strip_trailing_zeros, METH_VARARGS, NULL},
     {"logb", (PyCFunction)DecimalContext_logb, METH_VARARGS, NULL},
     {"scaleb", (PyCFunction)DecimalContext_scaleb, METH_VARARGS, NULL},
-    {"exp", (PyCFunction)DecimalContext_exp, METH_VARARGS, NULL},
-    {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, NULL},
-    {"ln", (PyCFunction)DecimalContext_ln, METH_VARARGS, NULL},
-    {"log10", (PyCFunction)DecimalContext_log10, METH_VARARGS, NULL},
-    {"pow", (PyCFunction)DecimalContext_pow, METH_VARARGS, NULL},
-    {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, NULL},
-    {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, NULL},
+    {"exp", (PyCFunction)DecimalContext_exp, METH_VARARGS, transcendental_gap_doc},
+    {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, transcendental_gap_doc},
+    {"ln", (PyCFunction)DecimalContext_ln, METH_VARARGS, transcendental_gap_doc},
+    {"log10", (PyCFunction)DecimalContext_log10, METH_VARARGS, transcendental_gap_doc},
+    {"pow", (PyCFunction)DecimalContext_pow, METH_VARARGS, transcendental_gap_doc},
+    {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, transcendental_gap_doc},
+    {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, transcendental_gap_doc},
     {"compound", (PyCFunction)DecimalContext_compound, METH_VARARGS, NULL},
     {"quantum_exponent", (PyCFunction)DecimalContext_quantum_exponent, METH_VARARGS, NULL},
     {"parse_or_nan", (PyCFunction)DecimalContext_parse_or_nan, METH_VARARGS, NULL},
