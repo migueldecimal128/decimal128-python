@@ -59,4 +59,4 @@ def test_real_index_loads_and_every_file_exists():
     if not os.path.isdir(RESOURCES):
         pytest.skip("corpora missing; run `git submodule update --init --recursive`")
     sel = native_corpus.selection(RESOURCES, "wrapper")
-    assert "pown.txt" in sel.run
+    assert "transcendental_pown.txt" in sel.run
