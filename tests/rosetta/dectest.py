@@ -23,6 +23,71 @@ CORPUS_FILES = [
     "exp.decTest", "ln.decTest", "log10.decTest",
 ]
 
+# Rosetta.md §9 partition: dectest operation (lower-cased) -> wrapper dispatch
+# token, and the excluded operations with their reasons (Swift's
+# RosettaDectestMaps). canonical (dqCanonical decodes non-canonical DPD
+# encodings) runs as copy; class compares the class by its dectest name.
+INCLUDE = {
+    'abs': 'abs',
+    'add': 'add',
+    'apply': 'apply',
+    'canonical': 'copy',
+    'class': 'ieeeclass',
+    'compare': 'compare',
+    'comparesig': 'comparesig',
+    'comparetotal': 'comparetotal',
+    'comparetotmag': 'comparetotmag',
+    'copy': 'copy',
+    'copyabs': 'copyabs',
+    'copynegate': 'copynegate',
+    'copysign': 'copysign',
+    'divide': 'divide',
+    'divideint': 'divideint',
+    'exp': 'exp',
+    'fma': 'fma',
+    'ln': 'ln',
+    'log10': 'log10',
+    'logb': 'logb',
+    'max': 'max',
+    'maxmag': 'maxmag',
+    'min': 'min',
+    'minmag': 'minmag',
+    'minus': 'minus',
+    'multiply': 'multiply',
+    'nextminus': 'nextminus',
+    'nextplus': 'nextplus',
+    'quantize': 'quantize',
+    'reduce': 'reduce',
+    'remainder': 'remainder',
+    'remaindernear': 'remaindernear',
+    'samequantum': 'samequantum',
+    'scaleb': 'scaleb',
+    'subtract': 'subtract',
+    'toeng': 'toeng',
+    'tointegralx': 'tointegralx',
+    'tosci': 'tosci',
+}
+
+EXCLUDE = {
+    'plus': 'plus (unary 0+x) — not an IEEE 754-2019 operation (Cowlishaw GDAS only); see dq-coverage decision log',
+    'shift': 'shift (coefficient digit shift) — not an IEEE 754-2019 operation (Cowlishaw GDAS only); see dq-coverage decision log',
+}
+
+
+def corpus_tokens(text):
+    """Every distinct operation token (lower-cased) on a test line, before any
+    precision / rounding / skip filter."""
+    out = set()
+    for line in text.splitlines():
+        raw = _strip_comment(line).strip()
+        if "->" not in raw:
+            continue
+        tokens = raw.split()
+        if len(tokens) > 1:
+            out.add(tokens[1].lower())
+    return out
+
+
 _ROUNDING = {
     "half_even": Rounding.TIES_TO_EVEN,
     "half_up": Rounding.TIES_TO_AWAY,
@@ -121,7 +186,11 @@ def _parse_case(line, rounding):
     lhs_tokens = _split_whitespace_limit(lhs, 3)
     if len(lhs_tokens) < 3:
         return None
-    operation = lhs_tokens[1].lower()
+    # Every operation maps through INCLUDE; an excluded or undecided token is
+    # dropped here and caught by the coverage test.
+    operation = INCLUDE.get(lhs_tokens[1].lower())
+    if operation is None:
+        return None
     operands = _extract_operands(lhs_tokens[2], 3)
     if not operands:
         return None

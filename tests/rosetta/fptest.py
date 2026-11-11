@@ -20,7 +20,20 @@ CORPUS_FILES = [
     "Decimal-Underflow.fptest",
 ]
 
-_OPERATION = {"+": "add", "-": "subtract", "*": "multiply", "/": "divide"}
+# Rosetta.md §9 partition: operator symbol -> wrapper dispatch token. EXCLUDE is
+# empty: every operator fptest carries is in scope.
+INCLUDE = {"+": "add", "-": "subtract", "*": "multiply", "/": "divide"}
+EXCLUDE = {}
+
+
+def corpus_tokens(text):
+    """Every distinct operator symbol on a decimal128 (d128...) line."""
+    out = set()
+    for line in text.splitlines():
+        tokens = line.split()
+        if tokens and tokens[0].startswith("d128"):
+            out.add(tokens[0][4:])
+    return out
 
 _ROUNDING = {
     "=0": Rounding.TIES_TO_EVEN,
@@ -43,7 +56,7 @@ def _parse_line(line):
     if not head.startswith("d128"):
         return None  # coarse width pre-filter: only decimal128 survives
     symbol = head[4:]  # len("d128")
-    operation = _OPERATION.get(symbol)
+    operation = INCLUDE.get(symbol)
     if operation is None:
         return None
     round_tok = tokens[1]

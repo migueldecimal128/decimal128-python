@@ -216,4 +216,31 @@ INTEL_SKIPS = frozenset([
     'bid128_rem 2 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00',
     'bid128_rem 3 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00',
     'bid128_rem 4 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00',
+    # from_string: malformed strings. We return NaN and raise invalid; Intel
+    # returns NaN with no flag (and reads the valid prefix of "1.1E-2E").
+    'bid128_from_string 0 1.. [7c000000000000000000000000000000] 00',
+    'bid128_from_string 0 1.1P2 [7c000000000000000000000000000000] 00',
+    'bid128_from_string 0 1.1EE [7c000000000000000000000000000000] 00',
+    'bid128_from_string 0 1.1P-2 [7c000000000000000000000000000000] 00',
+    'bid128_from_string 0 1.1E-2E [303a000000000000000000000000000b] 00',
+    'bid128_from_string 0 +INFi [7c000000000000000000000000000000] 00',
+    'bid128_from_string 0 +SNANi [7e000000000000000000000000000000] 00',
+    'bid128_from_string 0 +INFINITYi [7c000000000000000000000000000000] 00',
+    'bid128_from_string 0 INFi [7c000000000000000000000000000000] 00',
+    'bid128_from_string 0 SNANi [7e000000000000000000000000000000] 00',
+    'bid128_from_string 0 INFINITYi [7c000000000000000000000000000000] 00',
 ])
+
+
+def _is_out_of_scope_intel_line(t):
+    """lrint/lround tagged `longintsize=32` test a 32-bit `long` result (like
+    to_int32_*, out of scope). On scalbln the same tag describes the exponent
+    argument, so those lines run."""
+    return (t.startswith(("bid128_lrint ", "bid128_lround "))
+            and " longintsize=32" in t)
+
+
+def intel_skips(text):
+    """The Intel per-line filter: skip-listed lines + out-of-scope lines."""
+    t = text.strip()
+    return _is_out_of_scope_intel_line(t) or (t in INTEL_SKIPS)

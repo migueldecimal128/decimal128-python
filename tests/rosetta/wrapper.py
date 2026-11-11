@@ -11,7 +11,7 @@ from decimal128 import (
 
 from . import dectest, fptest, intel, native, native_corpus
 from .case import DECTEST, FPTEST, INTEL
-from .skips import DECTEST_SKIPS, INTEL_SKIPS
+from .skips import DECTEST_SKIPS, intel_skips
 
 FAILURE_CAP = 30
 
@@ -332,7 +332,15 @@ def _plan(case, ctx):
         return ("dec", ctx.scaleb(x, n), A, True)
     if op == "ieeeclass":
         x = dec0(0)
-        return ("skip",) if x is None else ("int", int(x.decimal_class), False)
+        if x is None:
+            return ("skip",)
+        if case.source == DECTEST:
+            # dectest spells the class as a name ("+Normal", "sNaN", ...).
+            got = _DECTEST_CLASS_NAMES[int(x.decimal_class)]
+            if got == case.result:
+                return ("pass",)
+            return ("fail", "class: got %s want %s: %s" % (got, case.result, case.text))
+        return ("int", int(x.decimal_class), False)
     if op == "quantexp":
         x = dec0(0)
         return ("skip",) if x is None else ("int", ctx.quantum_exponent(x), True)
@@ -399,7 +407,30 @@ def _plan(case, ctx):
         return un(True, DecimalStyle.AUTOMATIC, lambda x: x)
     if op == "toeng":
         return un(True, DecimalStyle.ENGINEERING, lambda x: x)
+    # Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
+    if op in ("from_int64", "from_uint64"):
+        try:
+            n = int(_op_at(case, 0))
+        except ValueError:
+            return ("skip",)
+        return ("dec", Decimal128(n), A, False)
+    if op == "parse_ctx":
+        # Rounding parse: the context's direction, flags into the context.
+        return ("dec", ctx.parse_or_nan(_op_at(case, 0)), A, True)
+    if op == "round_integral_mode":
+        # Quiet round-to-integral in the case's direction. The public quiet form
+        # lives on Rounding and is flag-free, so only the value is checked.
+        return un(False, A, rnd.round_to_integral)
+    if op == "to_int64_xmode":
+        # Convert to Int64, signaling inexact, in the case's direction (the
+        # context already carries it).
+        return int_op(ctx.convert_to_integer_signaling_inexact)
     return ("skip",)
+
+
+# dectest's class names, indexed by the IEEE class code (0 sNaN ... 9 +Infinity).
+_DECTEST_CLASS_NAMES = ("sNaN", "NaN", "-Infinity", "-Normal", "-Subnormal",
+                        "-Zero", "+Zero", "+Subnormal", "+Normal", "+Infinity")
 
 
 # --- comparison -------------------------------------------------------------
@@ -590,7 +621,7 @@ def _evaluate(case, out):
     if case.source == DECTEST and case.text.strip() in DECTEST_SKIPS:
         out.skipped += 1
         return
-    if case.source == INTEL and case.text.strip() in INTEL_SKIPS:
+    if case.source == INTEL and intel_skips(case.text):
         out.skipped += 1
         return
 
