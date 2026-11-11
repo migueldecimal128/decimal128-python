@@ -114,6 +114,26 @@ def _Rounding_log10(self, a):
     from ._decimal128 import _log10_rnd
     return _log10_rnd(a, self.value)
 
+def _Rounding_lnp1(self, a):
+    from ._decimal128 import _lnp1_rnd
+    return _lnp1_rnd(a, self.value)
+
+def _Rounding_log2p1(self, a):
+    from ._decimal128 import _log2p1_rnd
+    return _log2p1_rnd(a, self.value)
+
+def _Rounding_log10p1(self, a):
+    from ._decimal128 import _log10p1_rnd
+    return _log10p1_rnd(a, self.value)
+
+def _Rounding_expm1(self, a):
+    from ._decimal128 import _expm1_rnd
+    return _expm1_rnd(a, self.value)
+
+def _Rounding_exp10m1(self, a):
+    from ._decimal128 import _exp10m1_rnd
+    return _exp10m1_rnd(a, self.value)
+
 def _Rounding_pow(self, a, b):
     from ._decimal128 import _pow_rnd
     return _pow_rnd(a, b, self.value)
@@ -151,12 +171,24 @@ _TRANSCENDENTAL_GAP_DOC = (
 for _f in (_Rounding_exp, _Rounding_exp10, _Rounding_ln, _Rounding_log10,
            _Rounding_pow, _Rounding_pown, _Rounding_rootn):
     _f.__doc__ = _TRANSCENDENTAL_GAP_DOC
+# lnp1 / log2p1 / log10p1 / expm1 / exp10m1 (LogP1ExpM1WorkOrder.md).
+for _f in (_Rounding_lnp1, _Rounding_log2p1, _Rounding_log10p1, _Rounding_expm1, _Rounding_exp10m1):
+    _f.__doc__ = (
+        "Correctly rounded, except that a result very close to a rounding boundary can be "
+        "1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md, "
+        "\"Transcendental accuracy\")."
+    )
 del _f
 
 Rounding.exp = _Rounding_exp
 Rounding.exp10 = _Rounding_exp10
 Rounding.ln = _Rounding_ln
 Rounding.log10 = _Rounding_log10
+Rounding.lnp1 = _Rounding_lnp1
+Rounding.log2p1 = _Rounding_log2p1
+Rounding.log10p1 = _Rounding_log10p1
+Rounding.expm1 = _Rounding_expm1
+Rounding.exp10m1 = _Rounding_exp10m1
 Rounding.pow = _Rounding_pow
 Rounding.pown = _Rounding_pown
 Rounding.rootn = _Rounding_rootn

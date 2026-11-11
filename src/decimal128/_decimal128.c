@@ -548,6 +548,11 @@ UNARY_OP_TTE(exp, d128_exp_tte)
 UNARY_OP_TTE(exp10, d128_exp10_tte)
 UNARY_OP_TTE(ln, d128_ln_tte)
 UNARY_OP_TTE(log10, d128_log10_tte)
+UNARY_OP_TTE(lnp1, d128_lnp1_tte)
+UNARY_OP_TTE(log2p1, d128_log2p1_tte)
+UNARY_OP_TTE(log10p1, d128_log10p1_tte)
+UNARY_OP_TTE(expm1, d128_expm1_tte)
+UNARY_OP_TTE(exp10m1, d128_exp10m1_tte)
 BINARY_OP_TTE(pow, d128_pow_tte)
 
 /* Fused multiply-add: self.fma(y, z) = self*y + z, single rounding (ties-to-even),
@@ -943,6 +948,11 @@ UNARY_RND(exp, d128_exp_rnd)
 UNARY_RND(exp10, d128_exp10_rnd)
 UNARY_RND(ln, d128_ln_rnd)
 UNARY_RND(log10, d128_log10_rnd)
+UNARY_RND(lnp1, d128_lnp1_rnd)
+UNARY_RND(log2p1, d128_log2p1_rnd)
+UNARY_RND(log10p1, d128_log10p1_rnd)
+UNARY_RND(expm1, d128_expm1_rnd)
+UNARY_RND(exp10m1, d128_exp10m1_rnd)
 BINARY_RND(pow, d128_pow_rnd)
 INTARG_RND(pown, d128_pown_rnd)
 INTARG_RND(rootn, d128_rootn_rnd)
@@ -964,6 +974,11 @@ static PyObject *_fma_rnd(PyObject *self, PyObject *args) {
  * pow, pown and rootn on Decimal128 and DecimalContext (Rounding: __init__.py). */
 PyDoc_STRVAR(transcendental_gap_doc,
     "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+
+/* lnp1 / log2p1 / log10p1 / expm1 / exp10m1 (LogP1ExpM1WorkOrder.md): accurate for x
+ * near 0, with their own form of the gap sentence. */
+PyDoc_STRVAR(near_one_gap_doc,
+    "Correctly rounded, except that a result very close to a rounding boundary can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
 
 static PyMethodDef Decimal128_methods[] = {
     {"compare", (PyCFunction)Decimal128_compare, METH_O, NULL},
@@ -990,6 +1005,11 @@ static PyMethodDef Decimal128_methods[] = {
     {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, transcendental_gap_doc},
     {"ln", (PyCFunction)Decimal128_ln, METH_NOARGS, transcendental_gap_doc},
     {"log10", (PyCFunction)Decimal128_log10, METH_NOARGS, transcendental_gap_doc},
+    {"lnp1", (PyCFunction)Decimal128_lnp1, METH_NOARGS, near_one_gap_doc},
+    {"log2p1", (PyCFunction)Decimal128_log2p1, METH_NOARGS, near_one_gap_doc},
+    {"log10p1", (PyCFunction)Decimal128_log10p1, METH_NOARGS, near_one_gap_doc},
+    {"expm1", (PyCFunction)Decimal128_expm1, METH_NOARGS, near_one_gap_doc},
+    {"exp10m1", (PyCFunction)Decimal128_exp10m1, METH_NOARGS, near_one_gap_doc},
     {"pow", (PyCFunction)Decimal128_pow, METH_O, transcendental_gap_doc},
     {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, transcendental_gap_doc},
     {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, transcendental_gap_doc},
@@ -1399,6 +1419,11 @@ CTX_UNOP(exp, d128_exp_ctx)
 CTX_UNOP(exp10, d128_exp10_ctx)
 CTX_UNOP(ln, d128_ln_ctx)
 CTX_UNOP(log10, d128_log10_ctx)
+CTX_UNOP(lnp1, d128_lnp1_ctx)
+CTX_UNOP(log2p1, d128_log2p1_ctx)
+CTX_UNOP(log10p1, d128_log10p1_ctx)
+CTX_UNOP(expm1, d128_expm1_ctx)
+CTX_UNOP(exp10m1, d128_exp10m1_ctx)
 CTX_BINOP(pow, d128_pow_ctx)
 
 static PyObject *DecimalContext_pown(DecimalContextObject *self, PyObject *args) {
@@ -1538,6 +1563,11 @@ static PyMethodDef DecimalContext_methods[] = {
     {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, transcendental_gap_doc},
     {"ln", (PyCFunction)DecimalContext_ln, METH_VARARGS, transcendental_gap_doc},
     {"log10", (PyCFunction)DecimalContext_log10, METH_VARARGS, transcendental_gap_doc},
+    {"lnp1", (PyCFunction)DecimalContext_lnp1, METH_VARARGS, near_one_gap_doc},
+    {"log2p1", (PyCFunction)DecimalContext_log2p1, METH_VARARGS, near_one_gap_doc},
+    {"log10p1", (PyCFunction)DecimalContext_log10p1, METH_VARARGS, near_one_gap_doc},
+    {"expm1", (PyCFunction)DecimalContext_expm1, METH_VARARGS, near_one_gap_doc},
+    {"exp10m1", (PyCFunction)DecimalContext_exp10m1, METH_VARARGS, near_one_gap_doc},
     {"pow", (PyCFunction)DecimalContext_pow, METH_VARARGS, transcendental_gap_doc},
     {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, transcendental_gap_doc},
     {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, transcendental_gap_doc},
@@ -1942,6 +1972,11 @@ static PyMethodDef module_methods[] = {
     {"_exp10_rnd", _exp10_rnd, METH_VARARGS, NULL},
     {"_ln_rnd", _ln_rnd, METH_VARARGS, NULL},
     {"_log10_rnd", _log10_rnd, METH_VARARGS, NULL},
+    {"_lnp1_rnd", _lnp1_rnd, METH_VARARGS, NULL},
+    {"_log2p1_rnd", _log2p1_rnd, METH_VARARGS, NULL},
+    {"_log10p1_rnd", _log10p1_rnd, METH_VARARGS, NULL},
+    {"_expm1_rnd", _expm1_rnd, METH_VARARGS, NULL},
+    {"_exp10m1_rnd", _exp10m1_rnd, METH_VARARGS, NULL},
     {"_pow_rnd", _pow_rnd, METH_VARARGS, NULL},
     {"_pown_rnd", _pown_rnd, METH_VARARGS, NULL},
     {"_rootn_rnd", _rootn_rnd, METH_VARARGS, NULL},

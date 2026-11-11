@@ -15,11 +15,11 @@ CORPUS_FILE = "readtest.in"
 _OPERATION = {
     "bid128_abs": "abs", "bid128_add": "add", "bid128_class": "ieeeclass",
     "bid128_copySign": "copysign", "bid128_div": "divide", "bid128_exp": "exp",
-    "bid128_exp10": "exp10", "bid128_fma": "fma", "bid128_isFinite": "isfinite",
+    "bid128_exp10": "exp10", "bid128_expm1": "expm1", "bid128_fma": "fma", "bid128_isFinite": "isfinite",
     "bid128_isInf": "isinf", "bid128_isNaN": "isnan", "bid128_isNormal": "isnormal",
     "bid128_isSignaling": "issignaling", "bid128_isSigned": "issigned",
     "bid128_isSubnormal": "issubnormal", "bid128_isZero": "iszero",
-    "bid128_log": "ln", "bid128_log10": "log10", "bid128_maxnum": "max",
+    "bid128_log": "ln", "bid128_log10": "log10", "bid128_log1p": "lnp1", "bid128_maxnum": "max",
     "bid128_maxnum_mag": "maxmag", "bid128_minnum": "min", "bid128_minnum_mag": "minmag",
     "bid128_mul": "multiply", "bid128_nextdown": "nextminus", "bid128_nextup": "nextplus",
     "bid128_quantexp": "quantexp", "bid128_quantize": "quantize",

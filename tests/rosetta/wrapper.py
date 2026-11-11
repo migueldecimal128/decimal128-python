@@ -251,6 +251,16 @@ def _plan(case, ctx):
         return un_rnd(ctx.ln, rnd.ln)
     if op == "log10":
         return un_rnd(ctx.log10, rnd.log10)
+    if op == "lnp1":
+        return un_rnd(ctx.lnp1, rnd.lnp1)
+    if op == "log2p1":
+        return un_rnd(ctx.log2p1, rnd.log2p1)
+    if op == "log10p1":
+        return un_rnd(ctx.log10p1, rnd.log10p1)
+    if op == "expm1":
+        return un_rnd(ctx.expm1, rnd.expm1)
+    if op == "exp10m1":
+        return un_rnd(ctx.exp10m1, rnd.exp10m1)
     if op == "pow":
         return binop_rnd(ctx.pow, rnd.pow)
     if op == "pown":
