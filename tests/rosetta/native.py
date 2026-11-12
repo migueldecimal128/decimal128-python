@@ -2,17 +2,80 @@
 
 A native line is a printed RosettaCase:
 
-    <op-token> <ROUNDING> <operand...> -> <result> [flags]
+    <canonicalOp> <ROUNDING> <op1> [op2 [op3]] -> <result> [flags]
 
-Comments start with ``//``. The op token (``d128_<op>_ctx``) is normalized to
-the short canonical name the dispatch uses. Mirrors the sibling ports' native
-harness so the native-only vectors (pow / pown / rootn / compound, plus sqrt /
-exp / ln / log10 / fma) reach the public wrapper.
+Comments start with ``//``. The canonical op name maps to the dispatch token
+through an explicit table, transliterated from the Rust reference
+(``src/core_/tests/rosetta/native.rs`` ``operation_for``, itself from the Swift
+NativeParser). A line that isn't a case (no ``->``, too few tokens, an unknown
+op or rounding name) raises with ``file:line``, so no line is lost silently and
+the case count always equals the file's active lines (D48RustWorkOrder.md R-10).
 """
 
 from decimal128 import Rounding
 
 from .case import Case, flag_letters_canonical
+
+# Canonical d128 op name -> dispatch token (Rust native.rs operation_for).
+_OPERATION = {
+    "d128_add_ctx": "add",
+    "d128_subtract_ctx": "subtract",
+    "d128_multiply_ctx": "multiply",
+    "d128_divide_ctx": "divide",
+    "d128_remainderTrunc_ctx": "remainder",
+    "d128_remainderNear_ctx": "remaindernear",
+    "d128_fma_ctx": "fma",
+    "d128_sqrt_ctx": "sqrt",
+    "d128_compare_ctx": "compare",
+    "d128_compareSignaling_ctx": "comparesig",
+    "d128_pow_ctx": "pow",
+    "d128_pown_ctx": "pown",
+    "d128_rootn_ctx": "rootn",
+    "d128_compound_ctx": "compound",
+    "d128_exp_ctx": "exp",
+    "d128_exp10_ctx": "exp10",
+    "d128_ln_ctx": "ln",
+    "d128_log10_ctx": "log10",
+    "d128_lnp1_ctx": "lnp1",
+    "d128_log2p1_ctx": "log2p1",
+    "d128_log10p1_ctx": "log10p1",
+    "d128_expm1_ctx": "expm1",
+    "d128_exp10m1_ctx": "exp10m1",
+    "d128_toString": "tosci",
+    "d128_toEngString": "toeng",
+    "d128_toExpString": "toexp",
+    "d128_toRawString": "toraw",
+    "d128_isLess_ctx": "isless",
+    "d128_isEqual_ctx": "isequal",
+    "d128_isFinite": "isfinite",
+    "d128_isInf": "isinf",
+    "d128_isNaN": "isnan",
+    "d128_isQNaN": "isqnan",
+    "d128_isSignaling": "issignaling",
+    "d128_isSigned": "issigned",
+    "d128_roundToIntegralSignalInexact": "tointegralx",
+    "d128_round_integral_nearest_even": "round_integral_nearest_even",
+    "d128_round_integral_nearest_away": "round_integral_nearest_away",
+    "d128_round_integral_zero": "round_integral_zero",
+    "d128_round_integral_positive": "round_integral_positive",
+    "d128_round_integral_negative": "round_integral_negative",
+    "d128_minimum_ctx": "minimum",
+    "d128_maximum_ctx": "maximum",
+    "d128_minimumMagnitude_ctx": "minimummag",
+    "d128_maximumMagnitude_ctx": "maximummag",
+    "d128_minimumNumber_ctx": "min",
+    "d128_maximumNumber_ctx": "max",
+    "d128_minimumMagnitudeNumber_ctx": "minmag",
+    "d128_maximumMagnitudeNumber_ctx": "maxmag",
+    "d128_totalOrder": "totalorder",
+    "d128_totalOrderMag": "totalordermag",
+    "d128_fitsInt64": "fitsint64",
+    "d128_fitsUInt64": "fitsuint64",
+    "d128_square_ctx": "square",
+    "d128_from_bid64": "from_bid64",
+    "d128_from_dpd64": "from_dpd64",
+    "d128_parse": "parse",
+}
 
 _ROUNDING = {
     "TIES_TO_EVEN": Rounding.TIES_TO_EVEN,
@@ -23,40 +86,42 @@ _ROUNDING = {
 }
 
 
-def _norm_op(tok):
-    """d128_<op>_ctx / _tte / _rnd / _ctxnull -> <op> (lower-case)."""
-    t = tok
-    if t.startswith("d128_"):
-        t = t[5:]
-    for suf in ("_ctxnull", "_ctx", "_rnd", "_tte"):
-        if t.endswith(suf):
-            t = t[: -len(suf)]
-            break
-    return t.lower()
-
-
-def parse(text):
+def parse(text, file):
+    """Parse a whole native resource file into cases. Blank and ``//`` lines
+    are skipped; every other line must be a case, or this raises."""
     cases = []
-    for line in text.splitlines():
+    for i, line in enumerate(text.splitlines()):
         s = line.strip()
         if not s or s.startswith("//"):
             continue
-        toks = s.split()
-        if "->" not in toks or len(toks) < 4:
-            continue
-        arrow = toks.index("->")
-        rounding = _ROUNDING.get(toks[1])
-        if rounding is None:
-            continue
-        result = toks[arrow + 1] if arrow + 1 < len(toks) else ""
-        flags = toks[arrow + 2] if arrow + 2 < len(toks) else ""
-        cases.append(Case(
-            source="native",
-            text=line,
-            operation=_norm_op(toks[0]),
-            operands=toks[2:arrow],
-            result=result,
-            expected_flags=flag_letters_canonical(flags),
-            rounding=rounding,
-        ))
+        try:
+            cases.append(_parse_line(s))
+        except ValueError as why:
+            raise ValueError("native %s:%d: %s: %s" % (file, i + 1, why, s)) from None
     return cases
+
+
+def _parse_line(s):
+    toks = s.split()
+    if "->" not in toks:
+        raise ValueError("no '->'")
+    arrow = toks.index("->")
+    # op rounding op1 [op2 op3] -> result [flags]
+    if arrow < 3 or arrow + 1 >= len(toks):
+        raise ValueError("malformed line")
+    operation = _OPERATION.get(toks[0])
+    if operation is None:
+        raise ValueError("unknown op name")
+    rounding = _ROUNDING.get(toks[1])
+    if rounding is None:
+        raise ValueError("unknown rounding name '%s'" % toks[1])
+    flags = toks[arrow + 2] if arrow + 2 < len(toks) else ""
+    return Case(
+        source="native",
+        text=s,
+        operation=operation,
+        operands=toks[2:arrow],
+        result=toks[arrow + 1],
+        expected_flags=flag_letters_canonical(flags),
+        rounding=rounding,
+    )

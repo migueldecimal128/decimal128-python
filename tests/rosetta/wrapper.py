@@ -385,6 +385,15 @@ def _plan(case, ctx):
         return binop(True, ctx.remainder_trunc)
     if op == "divideint":
         return binop(True, ctx.integer_divide)
+    # IEEE 754-2019 minimum/maximum (NaN-propagating); the *Number forms below.
+    if op == "maximum":
+        return binop(True, ctx.maximum)
+    if op == "minimum":
+        return binop(True, ctx.minimum)
+    if op == "maximummag":
+        return binop(True, ctx.maximum_magnitude)
+    if op == "minimummag":
+        return binop(True, ctx.minimum_magnitude)
     if op == "max":
         return binop(True, ctx.maximum_number)
     if op == "min":
@@ -505,6 +514,10 @@ def _plan(case, ctx):
         return un(True, DecimalStyle.AUTOMATIC, lambda x: x)
     if op == "toeng":
         return un(True, DecimalStyle.ENGINEERING, lambda x: x)
+    if op == "toexp":
+        return un(True, DecimalStyle.EXPONENTIAL, lambda x: x)
+    if op == "toraw":
+        return un(True, DecimalStyle.COEFFICIENT_EXPONENT, lambda x: x)
     # Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
     if op in ("from_int64", "from_uint64"):
         try:
@@ -728,7 +741,14 @@ def _evaluate(case, out):
 
     plan = _plan(case, ctx)
     kind = plan[0]
-    if kind == "skip":
+    if kind == "skip" and case.source == "native":
+        # A native line is written for this library, so a line the wrapper
+        # can't run is a failure, not a skip (D48RustWorkOrder.md R-10).
+        out.failed += 1
+        if len(out.failures) < FAILURE_CAP:
+            out.failures.append("[native] %s\n  the wrapper runner has no plan for this op (%s)"
+                                % (case.text, plan[1]))
+    elif kind == "skip":
         out.skip(plan[1])
     elif kind == "pass":
         # An unconditional pass the arm already adjudicated (e.g. the strict
@@ -779,7 +799,7 @@ def run_all_wrapper(resources_root):
     for name in sel.run:
         with open(os.path.join(native_dir, name), encoding="utf-8", errors="replace") as f:
             text = f.read()
-        for case in native.parse(text):
+        for case in native.parse(text, name):
             _evaluate(case, out)
     print("=== wrapper: %d passed, %d failed, %d skipped ===" % (out.passed, out.failed, out.skipped))
     for reason in sorted(out.skip_reasons):
