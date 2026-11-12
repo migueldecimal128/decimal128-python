@@ -6,34 +6,8 @@ A coarse width pre-filter keeps only d128 lines; only `+ - * /` are in scope.
 
 from decimal128 import Rounding
 
+from . import shared
 from .case import Case, FPTEST, flag_letters_canonical
-
-CORPUS_FILES = [
-    "Decimal-Basic-Types-Inputs.fptest",
-    "Decimal-Basic-Types-Intermediate.fptest",
-    "Decimal-Clamping.fptest",
-    "Decimal-Mul-Trailing-Zeros.fptest",
-    "Decimal-Overflow-correctedByMTH.fptest",
-    "Decimal-Rounding.fptest",
-    "Decimal-Trailing-And-Leading-Zeros-Input.fptest",
-    "Decimal-Trailing-And-Leading-Zeros-Result.fptest",
-    "Decimal-Underflow.fptest",
-]
-
-# Rosetta.md §9 partition: operator symbol -> wrapper dispatch token. EXCLUDE is
-# empty: every operator fptest carries is in scope.
-INCLUDE = {"+": "add", "-": "subtract", "*": "multiply", "/": "divide"}
-EXCLUDE = {}
-
-
-def corpus_tokens(text):
-    """Every distinct operator symbol on a decimal128 (d128...) line."""
-    out = set()
-    for line in text.splitlines():
-        tokens = line.split()
-        if tokens and tokens[0].startswith("d128"):
-            out.add(tokens[0][4:])
-    return out
 
 _ROUNDING = {
     "=0": Rounding.TIES_TO_EVEN,
@@ -52,11 +26,11 @@ def _parse_line(line):
     tokens = line.split()
     if not tokens:
         return None
-    head = tokens[0]
-    if not head.startswith("d128"):
-        return None  # coarse width pre-filter: only decimal128 survives
-    symbol = head[4:]  # len("d128")
-    operation = INCLUDE.get(symbol)
+    fmt = shared.scope("fptest", "format") or ""
+    if not fmt or not tokens[0].startswith(fmt):
+        return None  # coarse width pre-filter: only fptest.map's format (d128)
+    symbol = tokens[0][len(fmt):]
+    operation = shared.op_for("fptest", symbol)
     if operation is None:
         return None
     round_tok = tokens[1]
@@ -77,7 +51,7 @@ def _parse_line(line):
     return Case(
         source=FPTEST, text=line, operation=operation, operands=operands,
         result=result, expected_flags=flag_letters_canonical(exceptions),
-        rounding=_ROUNDING[round_tok], traps=traps,
+        rounding=_ROUNDING[round_tok], traps=traps, token=symbol,
     )
 
 

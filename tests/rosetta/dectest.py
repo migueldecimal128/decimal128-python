@@ -7,86 +7,8 @@ mode emit a Case.
 
 from decimal128 import Rounding
 
+from . import shared
 from .case import Case, DECTEST
-
-CORPUS_FILES = [
-    "_754_2019.dectest", "decQuad.decTest", "dqAbs.decTest", "dqAdd.decTest",
-    "dqBase.decTest", "dqCanonical.decTest", "dqClass.decTest", "dqCompare.decTest",
-    "dqCompareSig.decTest", "dqCompareTotal.decTest", "dqCompareTotalMag.decTest",
-    "dqCopy.decTest", "dqCopyAbs.decTest", "dqCopyNegate.decTest", "dqCopySign.decTest",
-    "dqDivide.decTest", "dqDivideInt.decTest", "dqEncode.decTest", "dqFMA.decTest",
-    "dqLogB.decTest", "dqMax.decTest", "dqMaxMag.decTest", "dqMin.decTest",
-    "dqMinMag.decTest", "dqMinus.decTest", "dqMultiply.decTest", "dqNextMinus.decTest",
-    "dqNextPlus.decTest", "dqPlus.decTest", "dqQuantize.decTest", "dqReduce.decTest",
-    "dqRemainder.decTest", "dqRemainderNear.decTest", "dqSameQuantum.decTest",
-    "dqScaleB.decTest", "dqShift.decTest", "dqSubtract.decTest", "dqToIntegral.decTest",
-    "exp.decTest", "ln.decTest", "log10.decTest",
-]
-
-# Rosetta.md §9 partition: dectest operation (lower-cased) -> wrapper dispatch
-# token, and the excluded operations with their reasons (Swift's
-# RosettaDectestMaps). canonical (dqCanonical decodes non-canonical DPD
-# encodings) runs as copy; class compares the class by its dectest name.
-INCLUDE = {
-    'abs': 'abs',
-    'add': 'add',
-    'apply': 'apply',
-    'canonical': 'copy',
-    'class': 'ieeeclass',
-    'compare': 'compare',
-    'comparesig': 'comparesig',
-    'comparetotal': 'comparetotal',
-    'comparetotmag': 'comparetotmag',
-    'copy': 'copy',
-    'copyabs': 'copyabs',
-    'copynegate': 'copynegate',
-    'copysign': 'copysign',
-    'divide': 'divide',
-    'divideint': 'divideint',
-    'exp': 'exp',
-    'fma': 'fma',
-    'ln': 'ln',
-    'log10': 'log10',
-    'logb': 'logb',
-    'max': 'max',
-    'maxmag': 'maxmag',
-    'min': 'min',
-    'minmag': 'minmag',
-    'minus': 'minus',
-    'multiply': 'multiply',
-    'nextminus': 'nextminus',
-    'nextplus': 'nextplus',
-    'quantize': 'quantize',
-    'reduce': 'reduce',
-    'remainder': 'remainder',
-    'remaindernear': 'remaindernear',
-    'samequantum': 'samequantum',
-    'scaleb': 'scaleb',
-    'subtract': 'subtract',
-    'toeng': 'toeng',
-    'tointegralx': 'tointegralx',
-    'tosci': 'tosci',
-}
-
-EXCLUDE = {
-    'plus': 'plus (unary 0+x) — not an IEEE 754-2019 operation (Cowlishaw GDAS only); see dq-coverage decision log',
-    'shift': 'shift (coefficient digit shift) — not an IEEE 754-2019 operation (Cowlishaw GDAS only); see dq-coverage decision log',
-}
-
-
-def corpus_tokens(text):
-    """Every distinct operation token (lower-cased) on a test line, before any
-    precision / rounding / skip filter."""
-    out = set()
-    for line in text.splitlines():
-        raw = _strip_comment(line).strip()
-        if "->" not in raw:
-            continue
-        tokens = raw.split()
-        if len(tokens) > 1:
-            out.add(tokens[1].lower())
-    return out
-
 
 _ROUNDING = {
     "half_even": Rounding.TIES_TO_EVEN,
@@ -186,9 +108,10 @@ def _parse_case(line, rounding):
     lhs_tokens = _split_whitespace_limit(lhs, 3)
     if len(lhs_tokens) < 3:
         return None
-    # Every operation maps through INCLUDE; an excluded or undecided token is
-    # dropped here and caught by the coverage test.
-    operation = INCLUDE.get(lhs_tokens[1].lower())
+    # Every operation maps through resources/rosetta/dectest.map; an excluded or
+    # undecided token is dropped here and caught by check_rosetta.py.
+    token = lhs_tokens[1].lower()
+    operation = shared.op_for("dectest", token)
     if operation is None:
         return None
     operands = _extract_operands(lhs_tokens[2], 3)
@@ -201,7 +124,7 @@ def _parse_case(line, rounding):
     return Case(
         source=DECTEST, text=line, operation=operation, operands=operands,
         result=result[0], expected_flags=_expected_flags(rhs_trim),
-        rounding=rounding, traps="",
+        rounding=rounding, traps="", token=token,
     )
 
 
@@ -227,8 +150,8 @@ def parse(text):
             continue
         if rounding is None:
             continue
-        if precision != 34:
-            continue
+        if str(precision) != shared.scope("dectest", "precision"):
+            continue  # dectest.map's `precision` scope rule
         if "->" not in raw:
             continue
         case = _parse_case(raw, rounding)

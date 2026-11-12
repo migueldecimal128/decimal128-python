@@ -119,6 +119,7 @@ def _parse_line(s):
     return Case(
         source="native",
         text=s,
+        token=toks[0],
         operation=operation,
         operands=toks[2:arrow],
         result=toks[arrow + 1],

@@ -9,9 +9,9 @@ from decimal128 import (
     Decimal128, DecimalContext, Rounding, DecimalComparison, DecimalStyle, DecimalFlags,
 )
 
-from . import dectest, fptest, intel, native, native_corpus
+from . import dectest, fptest, intel, native
 from .case import DECTEST, FPTEST, INTEL
-from .skips import DECTEST_SKIPS, intel_skips
+from . import shared
 
 FAILURE_CAP = 30
 
@@ -765,11 +765,11 @@ def _compare_bool(case, actual, ctx, check_flags, out):
 # --- evaluate / run ---------------------------------------------------------
 
 def _evaluate(case, out):
-    if case.source == DECTEST and case.text.strip() in DECTEST_SKIPS:
-        out.skip("dectest-skiplist")
-        return
-    if case.source == INTEL and intel_skips(case.text):
-        out.skip("intel-skiplist")
+    # The shared per-line skips (resources/rosetta/<source>.skip), counted by
+    # reason tag.
+    tag = shared.skip_tag(case)
+    if tag is not None:
+        out.skip(tag)
         return
 
     ctx = DecimalContext(rounding=case.rounding, traps=_NO_TRAPS)
@@ -808,38 +808,17 @@ def _evaluate(case, out):
         _compare_int(case, plan[1], ctx, plan[2], out)
 
 
-def run_all_wrapper(resources_root):
-    out = Outcome()
-    dectest_dir = os.path.join(resources_root, "dectest")
-    for name in dectest.CORPUS_FILES:
-        with open(os.path.join(dectest_dir, name), encoding="utf-8", errors="replace") as f:
-            text = f.read()
-        for case in dectest.parse(text):
-            _evaluate(case, out)
-    fptest_dir = os.path.join(resources_root, "fptest")
-    for name in fptest.CORPUS_FILES:
-        with open(os.path.join(fptest_dir, name), encoding="utf-8", errors="replace") as f:
-            text = f.read()
-        for case in fptest.parse(text):
-            _evaluate(case, out)
-    intel_path = os.path.join(resources_root, "intel", intel.CORPUS_FILE)
-    with open(intel_path, encoding="utf-8", errors="replace") as f:
+def run_file(source, name):
+    """The wrapper runner over one corpus file: the cases the shared data selects
+    (minus this runner's runner.exclude tokens), evaluated."""
+    with open(os.path.join(shared.ROOT, source, name), encoding="utf-8", errors="replace") as f:
         text = f.read()
-    for case in intel.parse(text):
-        _evaluate(case, out)
-    # Native corpus — the sole vectors exercising pow / pown / rootn / compound
-    # (no dectest/Intel op for them), so these drive the newly-surfaced wrapper
-    # math methods through both the _ctx and _rnd surfaces. The files are
-    # native.index minus this port's exclusions (native_corpus).
-    native_dir = os.path.join(resources_root, "native")
-    sel = native_corpus.selection(resources_root, "wrapper")
-    native_corpus.report("wrapper", sel)
-    for name in sel.run:
-        with open(os.path.join(native_dir, name), encoding="utf-8", errors="replace") as f:
-            text = f.read()
-        for case in native.parse(text, name):
+    if source == "native":
+        cases = native.parse(text, name)
+    else:
+        cases = {"dectest": dectest, "fptest": fptest, "intel": intel}[source].parse(text)
+    out = Outcome()
+    for case in cases:
+        if not shared.excludes(source, case.token):
             _evaluate(case, out)
-    print("=== wrapper: %d passed, %d failed, %d skipped ===" % (out.passed, out.failed, out.skipped))
-    for reason in sorted(out.skip_reasons):
-        print("    skip %dx  %s" % (out.skip_reasons[reason], reason))
     return out

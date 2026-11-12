@@ -22,6 +22,7 @@ class Case:
     expected_flags: str        # canonical xuozi letter string
     rounding: object           # a Rounding enum member
     traps: str = ""            # fptest trap column (xuozi); empty elsewhere
+    token: str = ""            # corpus operator token (dectest lower-cased; native: the canonical op name)
 
 
 def flag_letters_canonical(letters):
