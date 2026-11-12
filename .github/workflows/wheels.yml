@@ -12,7 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # No macOS runner: this repo is private and macOS minutes bill at 10x.
+        # macOS users install from the sdist (the vendored C builds anywhere).
+        os: [ubuntu-latest]
     steps:
       - name: Authorize private submodule (decimal128-c)
         shell: bash
