@@ -361,7 +361,9 @@ static PyObject *Decimal128_div(PyObject *v, PyObject *w) {
     return _wrap(res_v);
 }
 
-/* The `%` operator maps to the truncating (GDAS) remainder, matching C#/Kotlin/Rust. */
+/* The `%` operator maps to remainderTrunc (truncated quotient, sign of the dividend),
+ * matching C#/Kotlin/Rust. Exact for any quotient size, so unlike stdlib decimal it never
+ * raises DivisionImpossible (README, RemainderExactWorkOrder.md RX-2). */
 static PyObject *Decimal128_mod(PyObject *v, PyObject *w) {
     if (!Py_IS_TYPE(v, (PyTypeObject *)Decimal128Type) || !Py_IS_TYPE(w, (PyTypeObject *)Decimal128Type)) {
         Py_RETURN_NOTIMPLEMENTED;

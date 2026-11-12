@@ -51,6 +51,19 @@ functions (`exp`/`ln`/`pow`/`rootn`/…), BID/DPD interchange, and a `Finance`
 namespace. The rounding/context forms of arithmetic are receiver methods on
 `Rounding` / `DecimalContext` (§11 modifier-as-receiver).
 
+## Differences from the standard library `decimal`
+
+- **`%` never raises DivisionImpossible.** `%` is `remainder_trunc` (the
+  dividend's sign, like `decimal`), and both `remainder_trunc` and
+  `remainder_near` are exact for every finite operand pair, however many digits
+  the integer quotient has (IEEE 754-2019 §5.3.1). `decimal` raises
+  `InvalidOperation` (DivisionImpossible) once the quotient exceeds the context
+  precision: `Decimal("1E+40") % Decimal("3")` raises, while
+  `Decimal128("1E+40") % Decimal128("3")` is `1`. Integer division
+  (`DecimalContext.integer_divide`) still signals invalid when the quotient needs
+  more than 34 digits (raises `InvalidOperation` under a trapping context, NaN
+  otherwise).
+
 ## Status
 
 Validated by the public-API **Rosetta** suite — the three conformance corpora
