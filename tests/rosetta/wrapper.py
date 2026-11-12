@@ -572,7 +572,11 @@ def _flags_match(case, ctx):
     expected = _flags_from_letters(case.expected_flags)
     got = int(ctx.raised_flags)
     if case.source == FPTEST:
+        # Strip the tininess `u` divergence from both sides, but (as the core
+        # runners do) a `u` we raise that fptest doesn't expect is a mismatch.
         u = int(DecimalFlags.UNDERFLOW)
+        if (got & u) and not (expected & u):
+            return False
         expected &= ~u
         got &= ~u
     return got == expected
@@ -651,16 +655,33 @@ def _compare_dec(case, actual, style, ctx, check_flags, out):
     _finish(case, value_ok, check_flags, ctx, actual.to_string(style), out)
 
 
+# fptest trap un-wrap (WrapperSkipParityWorkOrder.md WS-2). Python has no core
+# runner, so the core runners' rule (Swift RosettaCompare.trapWrapDelta) is
+# transliterated here over the public API: a trap-enabled overflow/underflow
+# line's expected value is the IEEE 754-1985 trap handler's result, the true
+# value with its exponent offset by +-9216 (3*Emax/2) so it is representable.
+_TRAP_WRAP_BIAS = 9216
+
+
+def _trap_unwrap(case, actual, want, overflowed):
+    """The un-wrapped expected value, or None if the line is not a trapped
+    overflow/underflow (then the value compares as written)."""
+    if "o" in case.traps and "o" in case.expected_flags and overflowed:
+        delta = _TRAP_WRAP_BIAS
+    elif ("u" in case.traps and "u" in case.expected_flags
+          and actual.is_finite and not actual.is_normal):
+        delta = -_TRAP_WRAP_BIAS
+    else:
+        return None
+    return DecimalContext(rounding=case.rounding, traps=_NO_TRAPS).scaleb(want, delta)
+
+
 def _compare_fptest(case, actual, ctx, check_flags, out):
     exp = _strip_quotes(case.result)
-    if exp == "#":
-        out.skip("fptest-dontcare")
-        return
-    if case.traps:
-        out.skip("fptest-trap-enabled")
-        return
     CE = DecimalStyle.COEFFICIENT_EXPONENT
-    if exp.startswith("Q"):
+    if exp == "#":
+        value_ok = True  # `#` = any value; flags still checked
+    elif exp.startswith("Q"):
         value_ok = actual.is_nan and not actual.is_signaling_nan
     elif exp.startswith("S"):
         value_ok = actual.is_signaling_nan
@@ -670,6 +691,17 @@ def _compare_fptest(case, actual, ctx, check_flags, out):
         value_ok = actual.is_infinite and actual.is_negative
     else:
         value_ok = _fptest_to_coef_exp(exp) == actual.to_string(CE)
+    # Trap-enabled overflow/underflow line: un-wrap the expected value, assert
+    # it, and skip the flag check (trapped flags follow 1985 conventions),
+    # exactly as the core runners do.
+    if not value_ok and exp != "#" and case.traps:
+        want = _decode(_fptest_to_coef_exp(exp), None)
+        overflowed = bool(int(ctx.raised_flags) & int(DecimalFlags.OVERFLOW))
+        unwrapped = None if want is None else _trap_unwrap(case, actual, want, overflowed)
+        if unwrapped is not None:
+            _finish(case, unwrapped.to_bid128() == actual.to_bid128(), False, ctx,
+                    actual.to_string(CE), out)
+            return
     _finish(case, value_ok, check_flags, ctx, actual.to_string(CE), out)
 
 
@@ -689,11 +721,17 @@ def _compare_cmp(case, actual, ctx, check_flags, out):
         except ValueError:
             out.skip("cmp-result:" + exp)
             return
-        if Decimal128.from_dpd128(p).is_nan:
+        # dqCanonical spells the result as a DPD bit pattern (-1, 0, 1, or a
+        # NaN): decode and classify by NaN / zero / sign, as the core does.
+        d = Decimal128.from_dpd128(p)
+        if d.is_nan:
             want = DecimalComparison.UNORDERED
+        elif d.is_zero:
+            want = DecimalComparison.EQUAL
+        elif d.is_negative:
+            want = DecimalComparison.ASCENDING
         else:
-            out.skip("cmp-result:" + exp)
-            return
+            want = DecimalComparison.DESCENDING
     else:
         out.skip("cmp-result:" + exp)
         return
