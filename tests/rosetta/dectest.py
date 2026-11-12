@@ -36,8 +36,19 @@ def _expected_flags(rhs):
 
 
 def _strip_comment(line):
-    i = line.find("--")
-    return line[:i] if i >= 0 else line
+    """Strip a trailing `--` comment: the leftmost `--` outside a single- or
+    double-quoted operand (dqbas504 toSci '--1', dqbas555 toSci '1E--1';
+    RosettaHarnessAlignmentWorkOrder.md Phase 4). A doubled quote toggles twice."""
+    quote = None
+    for i, c in enumerate(line):
+        if quote is None:
+            if c in "'\"":
+                quote = c
+            elif line.startswith("--", i):
+                return line[:i]
+        elif c == quote:
+            quote = None
+    return line
 
 
 def _split_whitespace_limit(s, limit):
