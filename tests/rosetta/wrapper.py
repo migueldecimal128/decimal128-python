@@ -42,7 +42,6 @@ _TO_INTEGER_DIRECTION = {
     "to_uint64_int": Rounding.TOWARD_ZERO, "to_uint64_xint": Rounding.TOWARD_ZERO,
 }
 _FORMAT_OPS = frozenset(["tosci", "toeng", "toexp", "toraw"])
-_MIN_MAX_NUMBER = frozenset(["max", "min", "maxmag", "minmag"])
 
 
 class Outcome:
@@ -51,6 +50,105 @@ class Outcome:
         self.failed = 0
         self.skipped = 0
         self.failures = []
+        self.skip_reasons = {}  # per-reason skip counts, as Swift's runner keeps
+
+    def skip(self, reason):
+        self.skipped += 1
+        self.skip_reasons[reason] = self.skip_reasons.get(reason, 0) + 1
+
+
+# --- Intel expectation-normalize (WrapperIntelNormalizeWorkOrder.md WN-3) ----
+#
+# Intel's readtest.in predates IEEE 754-2019 on choices that change which
+# equivalent result is expected, not the flags. Python has no core runner, so
+# the core runners' rewrites (Swift RosettaIntelNormalize: nanBinary,
+# nanTernary, number) are transliterated here over the public API. Each fires
+# only when Intel's expected value IS Intel's pick, so it cannot hide a wrong
+# answer.
+
+_SNAN_BIT = 1 << 121  # BID: the sNaN bit (bit 6 of the top byte)
+_ZERO = Decimal128(0)
+
+
+def _quieted(x):
+    return Decimal128.from_bid128(x.to_bid128() & ~_SNAN_BIT)
+
+
+def _same(a, b):
+    return a.to_bid128() == b.to_bid128()
+
+
+def _intel_nan_binary(op1, op2, expected):
+    """Intel first-NaN-wins -> GDAS sNaN-prefers (both operands NaN)."""
+    if not (expected.is_nan and op1.is_nan and op2.is_nan):
+        return expected
+    if not _same(expected, _quieted(op1)):
+        return expected
+    if op1.is_signaling_nan:
+        return _quieted(op1)
+    if op2.is_signaling_nan:
+        return _quieted(op2)
+    return _quieted(op1)
+
+
+def _intel_nan_ternary(op1, op2, op3, expected):
+    """fma: Intel first-NaN-wins -> GDAS sNaN-prefers, scanning op1..op3."""
+    if not expected.is_nan:
+        return expected
+    if not (op1.is_nan or op2.is_nan or op3.is_nan):
+        return expected
+    src = op3
+    if op2.is_nan:
+        src = op2
+    if op1.is_nan:
+        src = op1
+    if not _same(expected, _quieted(src)):
+        return expected
+    for op in (op1, op2, op3):
+        if op.is_signaling_nan:
+            return _quieted(op)
+    for op in (op1, op2):
+        if op.is_nan:
+            return _quieted(op)
+    return _quieted(op3)
+
+
+def _intel_number(op1, op2, expected, is_max):
+    """min/max Number forms: (A) exactly one sNaN -> the other operand (Intel
+    quiets the sNaN); (B) equal-value, different-cohort tie on finite nonzero
+    operands -> GDAS's sign-asymmetric cohort pick."""
+    x_nan, y_nan = op1.is_nan, op2.is_nan
+    if x_nan != y_nan and expected.is_nan:
+        if x_nan and op1.is_signaling_nan:
+            return op2
+        if y_nan and op2.is_signaling_nan:
+            return op1
+    if (not x_nan and not y_nan and op1 == op2 and op1 != _ZERO
+            and not _same(op1, op2)):
+        negative = op1 < _ZERO
+        want_larger_exponent = (not negative) if is_max else negative
+        e1, e2 = op1.quantum_exponent(), op2.quantum_exponent()
+        keep_first = (e1 >= e2) if want_larger_exponent else (e1 <= e2)
+        return op1 if keep_first else op2
+    return expected
+
+
+def _intel_expected(case, want):
+    """Rewrite an Intel expected value, chosen by arity and op exactly as the
+    core runners do. Returns None when an operand doesn't decode."""
+    ops = [_decode(_op_at(case, i), None) for i in range(len(case.operands))]
+    if any(o is None for o in ops):
+        return None
+    if len(ops) == 2:
+        r = _intel_nan_binary(ops[0], ops[1], want)
+        if case.operation in ("max", "maxmag"):
+            r = _intel_number(ops[0], ops[1], r, True)
+        elif case.operation in ("min", "minmag"):
+            r = _intel_number(ops[0], ops[1], r, False)
+        return r
+    if len(ops) == 3:
+        return _intel_nan_ternary(ops[0], ops[1], ops[2], want)
+    return want
 
 
 # --- operand decode (public construction only) ------------------------------
@@ -141,12 +239,12 @@ def _plan(case, ctx):
 
     def un(check_flags, style, body):
         x = dec0(0)
-        return ("skip",) if x is None else ("dec", body(x), style, check_flags)
+        return ("skip", "operand-form") if x is None else ("dec", body(x), style, check_flags)
 
     def binop(check_flags, body):
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("dec", body(x, y), DecimalStyle.AUTOMATIC, check_flags)
 
     # The *_rnd helpers run a math op through BOTH the _ctx (flag-tracking) and the
@@ -155,13 +253,13 @@ def _plan(case, ctx):
     def un_rnd(body_ctx, body_rnd):
         x = dec0(0)
         if x is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("decrnd", body_ctx(x), body_rnd(x), True)
 
     def binop_rnd(body_ctx, body_rnd):
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("decrnd", body_ctx(x, y), body_rnd(x, y), True)
 
     def int_rnd(body_ctx, body_rnd):
@@ -169,29 +267,29 @@ def _plan(case, ctx):
         try:
             n = int(_strip_quotes(_op_at(case, 1)))
         except ValueError:
-            return ("skip",)
+            return ("skip", "operand-form")
         if x is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("decrnd", body_ctx(x, n), body_rnd(x, n), True)
 
     def pred(body):
         x = dec0(0)
-        return ("skip",) if x is None else ("bool", body(x), False)
+        return ("skip", "operand-form") if x is None else ("bool", body(x), False)
 
     def cmp(check_flags, body):
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("cmp", body(x, y), check_flags)
 
     def int_op(body):
         x = dec0(0)
-        return ("skip",) if x is None else ("int", body(x), True)
+        return ("skip", "operand-form") if x is None else ("int", body(x), True)
 
     if op in _QUIET_PREDICATES or op in _SIGNALING_PREDICATES:
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         c = (ctx.compare_signaling(x, y) if op in _SIGNALING_PREDICATES
              else ctx.compare(x, y))
         return ("bool", _predicate_bool(c, op), True)
@@ -204,11 +302,11 @@ def _plan(case, ctx):
         # widening decode is exact (a strict subset), so it never signals -> quiet.
         s = _op_at(case, 0)
         if not (s.startswith("[") and s.endswith("]")):
-            return ("skip",)
+            return ("skip", "operand-form")
         try:
             n = int(s[1:-1], 16)
         except ValueError:
-            return ("skip",)
+            return ("skip", "operand-form")
         v = (Decimal128.from_bid64(n) if op == "from_bid64"
              else Decimal128.from_dpd64(n))
         return ("dec", v, A, False)
@@ -237,7 +335,7 @@ def _plan(case, ctx):
     if op == "fma":
         a, b, c = dec0(0), dec0(1), dec0(2)
         if a is None or b is None or c is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("decrnd", ctx.fma(a, b, c), rnd.fma(a, b, c), True)
     if op == "sqrt":
         return un_rnd(ctx.square_root, rnd.square_root)
@@ -312,28 +410,28 @@ def _plan(case, ctx):
     if op == "copysign":
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("dec", x.copy_sign(y), A, False)
     if op == "quantize":
         return binop(True, ctx.quantize)
     if op == "samequantum":
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("bool", x.same_quantum(y), False)
     if op == "scaleb":
         x = dec0(0)
         try:
             n = int(_strip_quotes(_op_at(case, 1)))
         except ValueError:
-            return ("skip",)
+            return ("skip", "operand-form")
         if x is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("dec", ctx.scaleb(x, n), A, True)
     if op == "ieeeclass":
         x = dec0(0)
         if x is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         if case.source == DECTEST:
             # dectest spells the class as a name ("+Normal", "sNaN", ...).
             got = _DECTEST_CLASS_NAMES[int(x.decimal_class)]
@@ -343,7 +441,7 @@ def _plan(case, ctx):
         return ("int", int(x.decimal_class), False)
     if op == "quantexp":
         x = dec0(0)
-        return ("skip",) if x is None else ("int", ctx.quantum_exponent(x), True)
+        return ("skip", "operand-form") if x is None else ("int", ctx.quantum_exponent(x), True)
     if op in ("to_int64_rnint", "to_int64_rninta", "to_int64_ceil",
               "to_int64_floor", "to_int64_int"):
         return int_op(ctx.convert_to_integer)
@@ -388,12 +486,12 @@ def _plan(case, ctx):
     if op == "totalorder":
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("bool", x.is_totally_ordered_below_or_equal_to(y), False)
     if op == "totalordermag":
         x, y = dec0(0), dec0(1)
         if x is None or y is None:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("bool", x.is_totally_ordered_by_magnitude_below_or_equal_to(y), False)
     if op == "compare":
         return cmp(True, ctx.compare)
@@ -412,7 +510,7 @@ def _plan(case, ctx):
         try:
             n = int(_op_at(case, 0))
         except ValueError:
-            return ("skip",)
+            return ("skip", "operand-form")
         return ("dec", Decimal128(n), A, False)
     if op == "parse_ctx":
         # Rounding parse: the context's direction, flags into the context.
@@ -425,7 +523,7 @@ def _plan(case, ctx):
         # Convert to Int64, signaling inexact, in the case's direction (the
         # context already carries it).
         return int_op(ctx.convert_to_integer_signaling_inexact)
-    return ("skip",)
+    return ("skip", "op:" + op)
 
 
 # dectest's class names, indexed by the IEEE class code (0 sNaN ... 9 +Infinity).
@@ -513,18 +611,16 @@ def _compare_dec(case, actual, style, ctx, check_flags, out):
     if expected.startswith("#") or expected.startswith("["):
         want = _decode(expected, None)
         if want is None:
-            out.skipped += 1
+            out.skip("result-form")
             return
-        if actual.to_bid128() == want.to_bid128():
-            value_ok = True
-        elif case.source == INTEL and (actual.is_nan or want.is_nan):
-            out.skipped += 1  # Intel NaN-payload convention (D128-level reconcile)
-            return
-        elif case.source == INTEL and case.operation in _MIN_MAX_NUMBER and actual == want:
-            out.skipped += 1  # Intel min/max equal-value cohort convention
-            return
-        else:
-            value_ok = False
+        if case.source == INTEL:
+            # Intel's first-NaN-wins payload and min/max Number cohort picks ->
+            # the library's, exactly as the core runners rewrite them.
+            want = _intel_expected(case, want)
+            if want is None:
+                out.skip("operand-form")
+                return
+        value_ok = actual.to_bid128() == want.to_bid128()
     elif expected == "Q":
         value_ok = actual.is_nan and not actual.is_signaling_nan
     elif expected == "S":
@@ -545,10 +641,10 @@ def _compare_dec(case, actual, style, ctx, check_flags, out):
 def _compare_fptest(case, actual, ctx, check_flags, out):
     exp = _strip_quotes(case.result)
     if exp == "#":
-        out.skipped += 1  # don't-care
+        out.skip("fptest-dontcare")
         return
     if case.traps:
-        out.skipped += 1  # trap-enabled (1985 trap-wrap)
+        out.skip("fptest-trap-enabled")
         return
     CE = DecimalStyle.COEFFICIENT_EXPONENT
     if exp.startswith("Q"):
@@ -578,15 +674,15 @@ def _compare_cmp(case, actual, ctx, check_flags, out):
         try:
             p = int(exp[1:], 16)
         except ValueError:
-            out.skipped += 1
+            out.skip("cmp-result:" + exp)
             return
         if Decimal128.from_dpd128(p).is_nan:
             want = DecimalComparison.UNORDERED
         else:
-            out.skipped += 1
+            out.skip("cmp-result:" + exp)
             return
     else:
-        out.skipped += 1
+        out.skip("cmp-result:" + exp)
         return
     _finish(case, actual == want, check_flags, ctx, str(actual), out)
 
@@ -596,7 +692,7 @@ def _compare_int(case, actual, ctx, check_flags, out):
     try:
         want = int(exp)
     except ValueError:
-        out.skipped += 1
+        out.skip("int-result:" + exp)
         return
     # Invalid conversion returns an unspecified sentinel; only the flag matters.
     value_ok = ("i" in case.expected_flags) or (actual == want)
@@ -610,7 +706,7 @@ def _compare_bool(case, actual, ctx, check_flags, out):
     elif exp == "0":
         want = False
     else:
-        out.skipped += 1
+        out.skip("bool-result:" + exp)
         return
     _finish(case, actual == want, check_flags, ctx, str(actual), out)
 
@@ -619,10 +715,10 @@ def _compare_bool(case, actual, ctx, check_flags, out):
 
 def _evaluate(case, out):
     if case.source == DECTEST and case.text.strip() in DECTEST_SKIPS:
-        out.skipped += 1
+        out.skip("dectest-skiplist")
         return
     if case.source == INTEL and intel_skips(case.text):
-        out.skipped += 1
+        out.skip("intel-skiplist")
         return
 
     ctx = DecimalContext(rounding=case.rounding, traps=_NO_TRAPS)
@@ -633,7 +729,7 @@ def _evaluate(case, out):
     plan = _plan(case, ctx)
     kind = plan[0]
     if kind == "skip":
-        out.skipped += 1
+        out.skip(plan[1])
     elif kind == "pass":
         # An unconditional pass the arm already adjudicated (e.g. the strict
         # parse correctly rejected a malformed string -- no value/flag column).
@@ -685,4 +781,7 @@ def run_all_wrapper(resources_root):
             text = f.read()
         for case in native.parse(text):
             _evaluate(case, out)
+    print("=== wrapper: %d passed, %d failed, %d skipped ===" % (out.passed, out.failed, out.skipped))
+    for reason in sorted(out.skip_reasons):
+        print("    skip %dx  %s" % (out.skip_reasons[reason], reason))
     return out
