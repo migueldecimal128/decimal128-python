@@ -970,92 +970,680 @@ static PyObject *_fma_rnd(PyObject *self, PyObject *args) {
     return _wrap(d128_fma_rnd(av, bv, cv, rnd));
 }
 
+/* ---------------------------------------------------------------- Docstrings
+ * Each public member's doc is the reference (Swift) wrapper's, with names in
+ * Python's spelling; the C8W parity check compares them word for word
+ * (PortParityCheckWorkOrder.md). Operators and __init__ are slot wrappers,
+ * whose docs CPython fixes; the type docs carry the rest. */
+
+typedef struct { const char *name; long value; const char *doc; } EnumMember;
+typedef struct { const char *name; const char *doc; } FieldDoc;
+
+PyDoc_STRVAR(AmortizationRow_type_doc,
+    "One row in an amortization schedule.");
+PyDoc_STRVAR(Decimal128_type_doc,
+    "An IEEE 754-2019 decimal128 floating-point value. `Decimal128` is the public face of the "
+    "library: it wraps the internal engine value and adapts it to the language's conventions. The "
+    "bare arithmetic operations (`+ - * /`) round ties-to-even with no flag tracking. For an explicit "
+    "rounding direction use the `Rounding` methods; to also record IEEE 754 exception flags use the "
+    "`DecimalContext` methods.");
+PyDoc_STRVAR(DecimalClass_type_doc,
+    "The IEEE 754 class of a `Decimal128` value, as `Decimal128.decimal_class` reports it.");
+PyDoc_STRVAR(DecimalComparison_type_doc,
+    "The outcome of an IEEE 754 comparison of two `Decimal128` values. `UNORDERED` arises only from "
+    "the quiet/signaling numeric comparisons when an operand is NaN; the total-order comparisons "
+    "never produce it.");
+PyDoc_STRVAR(DecimalContext_type_doc,
+    "An IEEE 754 arithmetic context: a rounding direction plus an accumulating sink of raised "
+    "exception flags. An operation called on a context (a) rounds by the context's `rounding` and (b) "
+    "records any IEEE exceptions into `raised_flags`. Flags accumulate across operations until "
+    "`clear_flags()`. A `DecimalContext` is a mutable reference type and is not thread-safe: it is "
+    "for use within a single task, matching the core's contract. `Decimal128` values themselves are "
+    "immutable and safe to share; only the flag-tracking context is not. Use one context per task and "
+    "read `raised_flags` (a value snapshot) when done.");
+PyDoc_STRVAR(DecimalException_type_doc,
+    "Base class of the exceptions a `DecimalContext` raises for a trapped flag (see "
+    "`DecimalContext.traps`). A subclass of `ArithmeticError`.");
+PyDoc_STRVAR(DecimalFlags_type_doc,
+    "The set of IEEE 754-2019 exceptions raised by an operation. A value-type snapshot read from a "
+    "`DecimalContext`. The bit positions are identical to the core's `Exception754` ordering, so a "
+    "snapshot crosses the wrapper/core boundary as a single integer with no translation "
+    "(CrossPlatformArchitecture.md Section 6.4).");
+PyDoc_STRVAR(DecimalStyle_type_doc,
+    "A textual-rendering style for `Decimal128.to_string`. The wrapper face of the core's `FORMAT_*` "
+    "codes (CrossPlatformArchitecture.md Section 6.4, where the concept is named `FormatStyle`); the "
+    "raw values mirror the core ordering.");
+PyDoc_STRVAR(DivisionByZero_type_doc,
+    "Raised when an operation through a `DecimalContext` signals a trapped `DIVISION_BY_ZERO`. Also a "
+    "`ZeroDivisionError`.");
+PyDoc_STRVAR(Finance_type_doc,
+    "Financial calculations built on `Decimal128` (IEEE 754-2019 decimal128).");
+PyDoc_STRVAR(Inexact_type_doc,
+    "Raised when an operation through a `DecimalContext` signals a trapped `INEXACT`.");
+PyDoc_STRVAR(InvalidOperation_type_doc,
+    "Raised when an operation through a `DecimalContext` signals a trapped `INVALID_OPERATION`.");
+PyDoc_STRVAR(Overflow_type_doc,
+    "Raised when an operation through a `DecimalContext` signals a trapped `OVERFLOW`.");
+PyDoc_STRVAR(Rounding_type_doc,
+    "A rounding direction for inexact results, per IEEE 754-2019. The wrapper face of the core's "
+    "`Round` codes (CrossPlatformArchitecture.md Section 6.4); the raw values mirror the core "
+    "ordering exactly.");
+PyDoc_STRVAR(Underflow_type_doc,
+    "Raised when an operation through a `DecimalContext` signals a trapped `UNDERFLOW`.");
+PyDoc_STRVAR(localcontext_type_doc,
+    "A context manager that makes a context the current thread's context for the `with` block and "
+    "restores the previous one on exit. With no argument it uses a copy of the current context; given "
+    "a `DecimalContext`, it uses that context itself.");
+
+PyDoc_STRVAR(module_getcontext_doc,
+    "The current thread's context. A thread's first call creates its own default context "
+    "(ties-to-even, no flags, traps `INVALID_OPERATION | DIVISION_BY_ZERO | OVERFLOW`); `setcontext` "
+    "replaces it.");
+PyDoc_STRVAR(module_setcontext_doc,
+    "Makes the given `DecimalContext` the current thread's context.");
+PyDoc_STRVAR(Decimal128_compare_doc,
+    "The quiet IEEE 754 partial comparison of `self` to `other`. NaN operands yield `UNORDERED`; a "
+    "signaling-NaN operand additionally raises `INVALID_OPERATION` -- use `context.compare` to "
+    "capture that flag.");
+PyDoc_STRVAR(Decimal128_compound_doc,
+    "`(1 + self)` raised to the integer power `n` (IEEE 754 `compound`), rounded ties-to-even -- the "
+    "compound growth of a rate `self` over `n` periods. `self` must be >= -1 (else NaN, "
+    "`INVALID_OPERATION`).");
+PyDoc_STRVAR(Decimal128_copy_sign_doc,
+    "A value with the magnitude of `self` and the sign of `sign` (IEEE `copySign`).");
+PyDoc_STRVAR(Decimal128_decimal_class_doc,
+    "The IEEE 754 class of this value.");
+PyDoc_STRVAR(Decimal128_exp_doc,
+    "e raised to this value (`e^x`), rounded ties-to-even. Correctly rounded, except that for "
+    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
+    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
+    "accuracy\").");
+PyDoc_STRVAR(Decimal128_exp10_doc,
+    "10 raised to this value (`10^x`), rounded ties-to-even. Correctly rounded, except that for "
+    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
+    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
+    "accuracy\").");
+PyDoc_STRVAR(Decimal128_exp10m1_doc,
+    "10 raised to this value, minus one (`10^x - 1`), rounded ties-to-even (IEEE 754 `exp10m1`). "
+    "Correctly rounded, except that a result very close to a rounding boundary can be 1 ulp off in a "
+    "directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
+    "LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(Decimal128_expm1_doc,
+    "`e` raised to this value, minus one (`e^x - 1`), accurate for x near 0 where computing `exp(x) - "
+    "1` would cancel, rounded ties-to-even (IEEE 754 `expm1`). Correctly rounded, except that a "
+    "result very close to a rounding boundary can be 1 ulp off in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(Decimal128_fits_int64_doc,
+    "`True` if this value is finite and lies in `Int64.min...Int64.max` -- the rounding-independent "
+    "guarantee that an `Int64` conversion under any direction cannot overflow. This is a *range* test "
+    "only; it does not check integrality (`3.7` fits). NaN and infinity are `False`.");
+PyDoc_STRVAR(Decimal128_fits_uint64_doc,
+    "`True` if this value is finite, non-negative in value, and lies in `0...UInt64.max`. `-0` fits "
+    "(it converts to `0`); a negative nonzero value does not. Like `fits_int64`, a range test only -- "
+    "it does not check integrality. NaN and infinity are `False`.");
+PyDoc_STRVAR(Decimal128_fma_doc,
+    "`self * a + b` computed with a single rounding (ties-to-even).");
+PyDoc_STRVAR(Decimal128_from_bid128_doc,
+    "Decodes a value from its BID128 interchange encoding (128-bit IEEE 754).");
+PyDoc_STRVAR(Decimal128_from_bid64_doc,
+    "Decodes a value from its BID64 interchange encoding (64-bit IEEE 754 decimal64). Every decimal64 "
+    "value is a subset of decimal128, so this widening decode is exact -- never rounding or "
+    "signaling.");
+PyDoc_STRVAR(Decimal128_from_dpd128_doc,
+    "Decodes a value from its DPD128 interchange encoding (128-bit IEEE 754).");
+PyDoc_STRVAR(Decimal128_from_dpd64_doc,
+    "Decodes a value from its DPD64 interchange encoding (64-bit IEEE 754 decimal64). Every decimal64 "
+    "value is a subset of decimal128, so this widening decode is exact -- never rounding or "
+    "signaling.");
+PyDoc_STRVAR(Decimal128_is_canonical_doc,
+    "`True` if this value is in canonical encoding (always `True` for the library's internal "
+    "representation).");
+PyDoc_STRVAR(Decimal128_is_finite_doc,
+    "`True` if this value is finite (neither infinite nor NaN).");
+PyDoc_STRVAR(Decimal128_is_infinite_doc,
+    "`True` if this value is positive or negative infinity.");
+PyDoc_STRVAR(Decimal128_is_nan_doc,
+    "`True` if this value is a quiet or signaling NaN.");
+PyDoc_STRVAR(Decimal128_is_negative_doc,
+    "`True` if the sign of this value is negative. NaN and zero carry a sign like any other value.");
+PyDoc_STRVAR(Decimal128_is_normal_doc,
+    "`True` if this value is finite, nonzero, and not subnormal.");
+PyDoc_STRVAR(Decimal128_is_signaling_nan_doc,
+    "`True` if this value is a signaling NaN.");
+PyDoc_STRVAR(Decimal128_is_subnormal_doc,
+    "`True` if this value is finite, nonzero, and below the normal range (reduced precision).");
+PyDoc_STRVAR(Decimal128_is_totally_ordered_below_or_equal_to_doc,
+    "The IEEE 754 total-ordering predicate: a single, reflexive ordering over *all* values including "
+    "NaNs, signed zeros, and cohort members. Unlike `<`, this never returns \"unordered\".");
+PyDoc_STRVAR(Decimal128_is_totally_ordered_by_magnitude_below_or_equal_to_doc,
+    "The magnitude form of `is_totally_ordered_below_or_equal_to` (signs ignored).");
+PyDoc_STRVAR(Decimal128_is_zero_doc,
+    "`True` if this value is positive or negative zero.");
+PyDoc_STRVAR(Decimal128_ln_doc,
+    "The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded, except that for "
+    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
+    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
+    "accuracy\").");
+PyDoc_STRVAR(Decimal128_lnp1_doc,
+    "The natural logarithm of one plus this value (`ln(1 + x)`), accurate for x near 0 where "
+    "computing `ln` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`). Correctly "
+    "rounded, except that a result very close to a rounding boundary can be 1 ulp off in a directed "
+    "rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
+    "LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(Decimal128_log10_doc,
+    "The base-10 logarithm (`log10 x`), rounded ties-to-even. Correctly rounded, except that for "
+    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
+    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
+    "accuracy\").");
+PyDoc_STRVAR(Decimal128_log10p1_doc,
+    "The base-10 logarithm of one plus this value (`log10(1 + x)`), rounded ties-to-even (IEEE 754 "
+    "`log10p1`). Correctly rounded, except that a result very close to a rounding boundary can be 1 "
+    "ulp off in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
+    "LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(Decimal128_log2p1_doc,
+    "The base-2 logarithm of one plus this value (`log2(1 + x)`), rounded ties-to-even (IEEE 754 "
+    "`log2p1`). Correctly rounded, except that a result very close to a rounding boundary can be 1 "
+    "ulp off in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
+    "LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(Decimal128_logb_doc,
+    "The adjusted (scientific) exponent of this value as a `Decimal128` (IEEE 754 `logb`): "
+    "`floor(log10|self|)` for finite nonzero values, `-inf` for zero, `+inf` for infinity, NaN for "
+    "NaN.");
+PyDoc_STRVAR(Decimal128_maximum_doc,
+    "The greater of `x` and `y`; NaN if either is NaN.");
+PyDoc_STRVAR(Decimal128_maximum_magnitude_doc,
+    "The operand with the greater magnitude (NaN if either is NaN).");
+PyDoc_STRVAR(Decimal128_maximum_magnitude_number_doc,
+    "The greater-magnitude operand, ignoring a single NaN operand.");
+PyDoc_STRVAR(Decimal128_maximum_number_doc,
+    "The greater of `x` and `y`, ignoring a single NaN operand.");
+PyDoc_STRVAR(Decimal128_minimum_doc,
+    "The lesser of `x` and `y`; NaN if either is NaN.");
+PyDoc_STRVAR(Decimal128_minimum_magnitude_doc,
+    "The operand with the lesser magnitude (NaN if either is NaN).");
+PyDoc_STRVAR(Decimal128_minimum_magnitude_number_doc,
+    "The lesser-magnitude operand, ignoring a single NaN operand.");
+PyDoc_STRVAR(Decimal128_minimum_number_doc,
+    "The lesser of `x` and `y`, ignoring a single NaN operand.");
+PyDoc_STRVAR(Decimal128_next_down_doc,
+    "The greatest representable value less than this one (IEEE `nextDown`).");
+PyDoc_STRVAR(Decimal128_next_up_doc,
+    "The least representable value greater than this one (IEEE `nextUp`).");
+PyDoc_STRVAR(Decimal128_parse_doc,
+    "Parses a decimal string (e.g. `\"3.14\"`, `\"-1E+10\"`, `\"Infinity\"`, `\"NaN\"`). Returns "
+    "`None` if the text is not a valid decimal128 string.");
+PyDoc_STRVAR(Decimal128_parse_or_nan_doc,
+    "Parses a decimal string, returning a quiet NaN instead of `None` when the text is not a valid "
+    "decimal128 string. Rounds ties-to-even and raises no flags -- the only difference from "
+    "`parse` is that failure is reported in-band as a NaN rather than as `None`. For IEEE/GDAS "
+    "parse semantics (rounding + flags) use `DecimalContext.parse_or_nan`.");
+PyDoc_STRVAR(Decimal128_pow_doc,
+    "This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even (IEEE "
+    "754 `pow`). A negative base with a non-integer exponent yields NaN (`INVALID_OPERATION`). "
+    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close "
+    "to 0) the result can be 1 ulp off, almost always in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+PyDoc_STRVAR(Decimal128_pown_doc,
+    "This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754 `pown`). "
+    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close "
+    "to 0) the result can be 1 ulp off, almost always in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+PyDoc_STRVAR(Decimal128_quantize_doc,
+    "This value re-expressed to have the same quantum (exponent) as `other`, rounding the coefficient "
+    "as needed (IEEE `quantize`).");
+PyDoc_STRVAR(Decimal128_quantum_exponent_doc,
+    "This value's quantum exponent `q` (its quantum is `1 * 10^q`), with no flag tracking. "
+    "NaN/infinite operands raise `ValueError`; use `context.quantum_exponent` to capture "
+    "`INVALID_OPERATION` instead.");
+PyDoc_STRVAR(Decimal128_remainder_near_doc,
+    "The IEEE 754 near remainder of `self / other` -- quotient rounded to nearest, ties to even.");
+PyDoc_STRVAR(Decimal128_remainder_trunc_doc,
+    "The truncating remainder of `self / other` -- quotient truncated toward zero (fmod / C `%` "
+    "semantics).");
+PyDoc_STRVAR(Decimal128_rootn_doc,
+    "The `n`th root of this value (`self^(1/n)`), rounded ties-to-even (IEEE 754 `rootn`). An "
+    "even-degree root of a negative value yields NaN (`INVALID_OPERATION`); `n` must be non-zero. "
+    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close "
+    "to 0) the result can be 1 ulp off, almost always in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+PyDoc_STRVAR(Decimal128_round_to_integral_doc,
+    "This value rounded to an integral (no fractional digits), ties-to-even, quiet -- raises no "
+    "flags. For a different direction use a `Rounding` value's `round_to_integral`; for flag tracking "
+    "use `context.round_to_integral`.");
+PyDoc_STRVAR(Decimal128_same_quantum_doc,
+    "`True` if this value and `other` already share the same quantum (exponent).");
+PyDoc_STRVAR(Decimal128_scaleb_doc,
+    "This value multiplied by `10^n` by adjusting the exponent (IEEE `scaleb`), without changing the "
+    "coefficient when it stays in range.");
+PyDoc_STRVAR(Decimal128_sqrt_doc,
+    "The square root, rounded ties-to-even.");
+PyDoc_STRVAR(Decimal128_square_doc,
+    "This value squared (`self * self`), rounded ties-to-even.");
+PyDoc_STRVAR(Decimal128_strip_trailing_zeros_doc,
+    "This value with all trailing decimal zeros removed from the coefficient (exponent raised to "
+    "match), preserving the numeric value (IEEE 754 `stripTrailingZeros`). Zeros collapse to "
+    "canonical `0E+0`.");
+PyDoc_STRVAR(Decimal128_to_bid128_doc,
+    "This value's BID128 interchange encoding (128-bit IEEE 754).");
+PyDoc_STRVAR(Decimal128_to_dpd128_doc,
+    "This value's DPD128 interchange encoding (128-bit IEEE 754).");
+PyDoc_STRVAR(Decimal128_to_int64_doc,
+    "Converts the value to `Int64` only when it is an *exact integer* in range, raising otherwise: a "
+    "fractional part or NaN raises `ValueError`, and infinity or an out-of-range magnitude raises "
+    "`OverflowError` -- there is no truncation or clamping. To round a fraction, use a directed "
+    "`Rounding`/`DecimalContext` form; to test range only, use `fits_int64`.");
+PyDoc_STRVAR(Decimal128_to_string_doc,
+    "Renders this value in the given style.");
+PyDoc_STRVAR(Decimal128_to_uint64_doc,
+    "Converts the value to `UInt64` only when it is an *exact integer* in range, raising otherwise: a "
+    "fractional part or NaN raises `ValueError`, and a negative nonzero value, infinity, or an "
+    "out-of-range magnitude raises `OverflowError` -- no truncation or clamping. `-0` converts to "
+    "`0`. To test range only, use `fits_uint64`.");
+PyDoc_STRVAR(Decimal128_total_magnitude_ordering_doc,
+    "Total ordering of magnitudes (signs ignored). Never `UNORDERED`.");
+PyDoc_STRVAR(Decimal128_total_ordering_doc,
+    "The IEEE 754 total-ordering comparison: a reflexive ordering over *all* values -- NaNs, signed "
+    "zeros, and distinct cohorts included -- so it never returns `UNORDERED`.");
+PyDoc_STRVAR(DecimalContext_add_doc,
+    "`a + b`, rounded and flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_clear_flags_doc,
+    "Resets the accumulated flags to empty, keeping the rounding direction.");
+PyDoc_STRVAR(DecimalContext_compare_doc,
+    "The quiet IEEE 754 comparison of `a` to `b`, recording any raised flag (`INVALID_OPERATION` on a "
+    "signaling-NaN operand) into this context. NaN operands yield `UNORDERED`.");
+PyDoc_STRVAR(DecimalContext_compare_signaling_doc,
+    "The signaling IEEE 754 comparison of `a` to `b`: *any* NaN operand (quiet or signaling) raises "
+    "`INVALID_OPERATION` into this context. Returns `UNORDERED` for NaN.");
+PyDoc_STRVAR(DecimalContext_compound_doc,
+    "`(1 + x)^n` (IEEE 754 `compound`), flag-tracked.");
+PyDoc_STRVAR(DecimalContext_convert_to_integer_doc,
+    "Converts `x` to `Int64`, discarding any fraction by this context's `rounding`. Raises "
+    "`INVALID_OPERATION` into the context for a NaN/infinite/out-of-range operand; does not raise "
+    "`INEXACT` for a discarded fraction -- use `convert_to_integer_signaling_inexact` for that.");
+PyDoc_STRVAR(DecimalContext_convert_to_integer_signaling_inexact_doc,
+    "Like `convert_to_integer`, but additionally raises `INEXACT` into the context when a fractional "
+    "part is discarded (IEEE convertToIntegerExact).");
+PyDoc_STRVAR(DecimalContext_convert_to_unsigned_integer_doc,
+    "Converts `x` to `UInt64`, discarding any fraction by this context's `rounding`. Raises "
+    "`INVALID_OPERATION` into the context for a NaN/infinite/negative/out-of-range operand; does not "
+    "raise `INEXACT` for a discarded fraction -- use `convert_to_unsigned_integer_signaling_inexact` "
+    "for that.");
+PyDoc_STRVAR(DecimalContext_convert_to_unsigned_integer_signaling_inexact_doc,
+    "Like `convert_to_unsigned_integer`, but additionally raises `INEXACT` into the context when a "
+    "fractional part is discarded (IEEE convertToIntegerExact).");
+PyDoc_STRVAR(DecimalContext_copy_doc,
+    "A new context with this context's rounding, flags and traps.");
+PyDoc_STRVAR(DecimalContext_divide_doc,
+    "`a / b`, rounded and flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_exp_doc,
+    "`e^x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
+    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
+    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+PyDoc_STRVAR(DecimalContext_exp10_doc,
+    "`10^x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
+    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
+    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+PyDoc_STRVAR(DecimalContext_exp10m1_doc,
+    "`10^x - 1`, flag-tracked through this context. Correctly rounded, except that a result very "
+    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(DecimalContext_expm1_doc,
+    "`e^x - 1`, flag-tracked through this context. Correctly rounded, except that a result very close "
+    "to a rounding boundary can be 1 ulp off in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(DecimalContext_flags_doc,
+    "The exception flags raised so far through this context, as a settable `DecimalFlags` (reading it "
+    "is `raised_flags`; assigning it replaces the accumulated flags).");
+PyDoc_STRVAR(DecimalContext_fma_doc,
+    "`a * b + c` (fused multiply-add) with a single rounding, flag-tracked through this context. "
+    "Matches Python `decimal.Context.fma` / GDAS `fusedMultiplyAdd`.");
+PyDoc_STRVAR(DecimalContext_integer_divide_doc,
+    "The integer part of `a / b`, truncated toward zero (IEEE 754 `divideInteger`), flag-tracked.");
+PyDoc_STRVAR(DecimalContext_ln_doc,
+    "`ln x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
+    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
+    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+PyDoc_STRVAR(DecimalContext_lnp1_doc,
+    "`ln(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result very "
+    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(DecimalContext_log10_doc,
+    "`log10 x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
+    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
+    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+PyDoc_STRVAR(DecimalContext_log10p1_doc,
+    "`log10(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result very "
+    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(DecimalContext_log2p1_doc,
+    "`log2(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result very "
+    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
+    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+PyDoc_STRVAR(DecimalContext_logb_doc,
+    "The adjusted (scientific) exponent of `x` as a `Decimal128` (IEEE 754 `logb`), flag-tracked "
+    "(`DIVISION_BY_ZERO` for a zero operand, `INVALID_OPERATION` for a signaling NaN).");
+PyDoc_STRVAR(DecimalContext_maximum_doc,
+    "The greater of `x` and `y`; NaN if either is NaN. Flag-tracked.");
+PyDoc_STRVAR(DecimalContext_maximum_magnitude_doc,
+    "The greater-magnitude operand; NaN if either is NaN. Flag-tracked.");
+PyDoc_STRVAR(DecimalContext_maximum_magnitude_number_doc,
+    "The greater-magnitude operand, ignoring a single NaN operand; flag-tracked.");
+PyDoc_STRVAR(DecimalContext_maximum_number_doc,
+    "The greater of `x` and `y`, ignoring a single NaN operand; flag-tracked.");
+PyDoc_STRVAR(DecimalContext_minimum_doc,
+    "The lesser of `x` and `y`; NaN if either is NaN. Flag-tracked (a signaling NaN raises "
+    "`INVALID_OPERATION`).");
+PyDoc_STRVAR(DecimalContext_minimum_magnitude_doc,
+    "The lesser-magnitude operand; NaN if either is NaN. Flag-tracked.");
+PyDoc_STRVAR(DecimalContext_minimum_magnitude_number_doc,
+    "The lesser-magnitude operand, ignoring a single NaN operand; flag-tracked.");
+PyDoc_STRVAR(DecimalContext_minimum_number_doc,
+    "The lesser of `x` and `y`, ignoring a single NaN operand; flag-tracked.");
+PyDoc_STRVAR(DecimalContext_multiply_doc,
+    "`a * b`, rounded and flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_parse_or_nan_doc,
+    "Parses a decimal string the IEEE 754 / GDAS way: an over-precision literal is rounded to 34 "
+    "digits by this context's `rounding` (raising `INEXACT`), and a malformed string yields a quiet "
+    "NaN with `INVALID_OPERATION` raised -- never a trap or `None`. Flags accumulate into this "
+    "context. Contrast `Decimal128(parsing:)`, which is context-free and reports unparseable input as "
+    "a failure rather than a NaN. Use `parse_or_nan` when you want IEEE conversion semantics and flag "
+    "visibility.");
+PyDoc_STRVAR(DecimalContext_pow_doc,
+    "`x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly rounded, "
+    "except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result "
+    "can be 1 ulp off, almost always in a directed rounding mode (CrossPlatformArchitecture.md, "
+    "\"Transcendental accuracy\").");
+PyDoc_STRVAR(DecimalContext_pown_doc,
+    "`x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded, except that "
+    "for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp "
+    "off, almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
+    "accuracy\").");
+PyDoc_STRVAR(DecimalContext_quantize_doc,
+    "`x` re-expressed to share `other`'s quantum (IEEE `quantize`), flag-tracked through this "
+    "context.");
+PyDoc_STRVAR(DecimalContext_quantum_exponent_doc,
+    "`x`'s quantum exponent `q` (its quantum is `1 * 10^q`). NaN/infinite operands raise "
+    "`INVALID_OPERATION` into this context and return an unspecified sentinel.");
+PyDoc_STRVAR(DecimalContext_raised_flags_doc,
+    "A snapshot of the exception flags raised so far through this context.");
+PyDoc_STRVAR(DecimalContext_remainder_near_doc,
+    "The IEEE 754 remainder of `a / b` (quotient to nearest, ties to even), flag-tracked.");
+PyDoc_STRVAR(DecimalContext_remainder_trunc_doc,
+    "The remainder of `a / b` with the quotient truncated toward zero, flag-tracked (e.g. "
+    "`INVALID_OPERATION` for a zero divisor).");
+PyDoc_STRVAR(DecimalContext_rootn_doc,
+    "The `n`th root of `x` (IEEE 754 `rootn`), flag-tracked. Correctly rounded, except that for "
+    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
+    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
+    "accuracy\").");
+PyDoc_STRVAR(DecimalContext_round_to_integral_doc,
+    "`x` rounded to an integral by this context's direction, recording `INEXACT` into the context if "
+    "rounding discarded a fraction.");
+PyDoc_STRVAR(DecimalContext_rounding_doc,
+    "The rounding direction applied to inexact results. Setting it preserves any flags already "
+    "accumulated (the underlying sink is shared across the rounding change).");
+PyDoc_STRVAR(DecimalContext_scaleb_doc,
+    "`x` multiplied by `10^n` (IEEE `scaleb`), flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_square_doc,
+    "`x^2` (`x * x`), rounded and flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_square_root_doc,
+    "The square root of `x`, rounded and flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_strip_trailing_zeros_doc,
+    "`x` with trailing zeros stripped (IEEE `stripTrailingZeros`), flag-tracked through this "
+    "context.");
+PyDoc_STRVAR(DecimalContext_subtract_doc,
+    "`a - b`, rounded and flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_traps_doc,
+    "The flags that raise an exception when an operation through this context signals them: a trapped "
+    "flag is still recorded, and then its exception (`InvalidOperation`, `DivisionByZero`, "
+    "`Overflow`, `Underflow` or `Inexact`) is raised. Default `INVALID_OPERATION | DIVISION_BY_ZERO | "
+    "OVERFLOW`, as in Python's `decimal`.");
+PyDoc_STRVAR(Finance_amortization_schedule_doc,
+    "Full amortization schedule -- one `AmortizationRow` per payment period.");
+PyDoc_STRVAR(Finance_cagr_doc,
+    "Compound annual growth rate: (futureValue/presentValue)^(1/numPeriods) - 1. `present_value` and "
+    "`future_value` must be positive.");
+PyDoc_STRVAR(Finance_compound_interest_doc,
+    "Future value with compound interest: principal * (1 + rate)^numPeriods.");
+PyDoc_STRVAR(Finance_effective_annual_rate_doc,
+    "Effective annual rate: (1 + nominalRate / timesPerYear)^timesPerYear - 1.");
+PyDoc_STRVAR(Finance_future_value_doc,
+    "Future value of a single present cash flow: presentValue * (1+rate)^numPeriods.");
+PyDoc_STRVAR(Finance_future_value_annuity_doc,
+    "Future value of an ordinary annuity. `periodic_rate` = 0 -> payment * numPeriods.");
+PyDoc_STRVAR(Finance_irr_doc,
+    "Internal rate of return -- the rate making NPV(cashFlows) = 0, via Newton-Raphson. Returns "
+    "`None` if it does not converge. Needs >= 2 cash flows.");
+PyDoc_STRVAR(Finance_irr_default_doc,
+    "`irr` with the default guess (0.1), tolerance (1e-10) and iteration limit (200).");
+PyDoc_STRVAR(Finance_mirr_doc,
+    "Modified IRR -- positive flows reinvested at `reinvest_rate`, negative flows discounted at "
+    "`finance_rate`. Needs at least one negative cash flow.");
+PyDoc_STRVAR(Finance_mortgage_payment_doc,
+    "Fixed-rate mortgage / annuity payment. `periodic_rate` = 0 -> principal / numPayments.");
+PyDoc_STRVAR(Finance_npv_doc,
+    "Net present value of `cash_flows` discounted at `rate`. `cash_flows[0]` is the immediate (t = 0, "
+    "undiscounted) flow.");
+PyDoc_STRVAR(Finance_present_value_doc,
+    "Present value of a single future cash flow: futureValue / (1+rate)^numPeriods.");
+PyDoc_STRVAR(Finance_present_value_annuity_doc,
+    "Present value of an ordinary annuity. `periodic_rate` = 0 -> payment * numPeriods.");
+PyDoc_STRVAR(Finance_simple_interest_doc,
+    "Simple interest earned over `periods` periods: principal * rate * periods.");
+
+static const EnumMember Rounding_members[] = {
+    {"TIES_TO_EVEN", 0,
+        "Round to nearest, ties to even."},
+    {"TIES_TO_AWAY", 1,
+        "Round to nearest, ties away from zero."},
+    {"TOWARD_ZERO", 2,
+        "Round toward zero (truncate)."},
+    {"TOWARD_POSITIVE", 3,
+        "Round toward positive infinity (ceiling)."},
+    {"TOWARD_NEGATIVE", 4,
+        "Round toward negative infinity (floor)."},
+    {NULL, 0, NULL}
+};
+
+static const EnumMember DecimalFlags_members[] = {
+    {"INVALID_OPERATION", 1 << 0,
+        "An operand or operation was mathematically undefined (e.g. `0/0`, `inf - inf`, a signaling NaN "
+        "operand)."},
+    {"DIVISION_BY_ZERO", 1 << 1,
+        "A finite nonzero value was divided by zero."},
+    {"OVERFLOW", 1 << 2,
+        "The result's magnitude exceeded the largest representable finite value."},
+    {"UNDERFLOW", 1 << 3,
+        "The result was tiny and lost precision to subnormal representation."},
+    {"INEXACT", 1 << 4,
+        "The result had to be rounded; it is not exactly the true value."},
+    {NULL, 0, NULL}
+};
+
+static const EnumMember DecimalComparison_members[] = {
+    {"ASCENDING", 0,
+        "The receiver is less than the operand."},
+    {"EQUAL", 1,
+        "The two compare equal (numerically, or -- for total order -- identically)."},
+    {"DESCENDING", 2,
+        "The receiver is greater than the operand."},
+    {"UNORDERED", 3,
+        "At least one operand is NaN, so the two are not numerically ordered."},
+    {NULL, 0, NULL}
+};
+
+static const EnumMember DecimalClass_members[] = {
+    {"SIGNALING_NAN", 0,
+        "A signaling NaN."},
+    {"QUIET_NAN", 1,
+        "A quiet NaN."},
+    {"NEGATIVE_INFINITY", 2,
+        "Negative infinity."},
+    {"NEGATIVE_NORMAL", 3,
+        "A negative normal value."},
+    {"NEGATIVE_SUBNORMAL", 4,
+        "A negative subnormal value."},
+    {"NEGATIVE_ZERO", 5,
+        "Negative zero."},
+    {"POSITIVE_ZERO", 6,
+        "Positive zero."},
+    {"POSITIVE_SUBNORMAL", 7,
+        "A positive subnormal value."},
+    {"POSITIVE_NORMAL", 8,
+        "A positive normal value."},
+    {"POSITIVE_INFINITY", 9,
+        "Positive infinity."},
+    {NULL, 0, NULL}
+};
+
+static const EnumMember DecimalStyle_members[] = {
+    {"AUTOMATIC", 0,
+        "GDAS \"to-scientific-string\": plain decimal when the adjusted exponent allows, scientific "
+        "otherwise. This is what `str` uses."},
+    {"EXPONENTIAL", 1,
+        "Always exponential notation."},
+    {"ENGINEERING", 2,
+        "GDAS \"to-engineering-string\": exponent constrained to a multiple of 3."},
+    {"COEFFICIENT_EXPONENT", 3,
+        "Raw cohort form, `coefficient * 10^qExp` -- preserves exact internal state."},
+    {NULL, 0, NULL}
+};
+
+static const FieldDoc AmortizationRow_fields[] = {
+    {"period",
+        "The 1-based payment period."},
+    {"payment",
+        "The fixed payment made this period."},
+    {"interest",
+        "The interest portion of this period's payment."},
+    {"principal_paid",
+        "The principal portion of this period's payment."},
+    {"balance",
+        "The remaining balance after this period's payment."},
+    {NULL, NULL}
+};
+
+/* obj.__doc__ = doc */
+static int set_doc(PyObject *obj, const char *doc) {
+    PyObject *s = PyUnicode_FromString(doc);
+    if (!s) return -1;
+    int r = PyObject_SetAttrString(obj, "__doc__", s);
+    Py_DECREF(s);
+    return r;
+}
+
+/* An IntEnum / IntFlag (`base`) named `name` from a member table, each member and
+ * the class documented; added to module `m`. Returns a new reference. */
+static PyObject *make_enum(PyObject *m, PyObject *base, const char *name, const EnumMember *members,
+                           const char *doc) {
+    PyObject *dict = PyDict_New();
+    if (!dict) return NULL;
+    for (const EnumMember *em = members; em->name != NULL; em++) {
+        PyObject *v = PyLong_FromLong(em->value);
+        if (!v || PyDict_SetItemString(dict, em->name, v) < 0) {
+            Py_XDECREF(v);
+            Py_DECREF(dict);
+            return NULL;
+        }
+        Py_DECREF(v);
+    }
+    PyObject *cls = PyObject_CallFunction(base, "sO", name, dict);
+    Py_DECREF(dict);
+    if (!cls) return NULL;
+    if (set_doc(cls, doc) < 0) {
+        Py_DECREF(cls);
+        return NULL;
+    }
+    for (const EnumMember *em = members; em->name != NULL; em++) {
+        PyObject *member = PyObject_GetAttrString(cls, em->name);
+        if (!member || set_doc(member, em->doc) < 0) {
+            Py_XDECREF(member);
+            Py_DECREF(cls);
+            return NULL;
+        }
+        Py_DECREF(member);
+    }
+    Py_INCREF(cls);
+    PyModule_AddObject(m, name, cls);
+    return cls;
+}
+
+
 /* Method Tables */
-/* The documented accuracy gap of the transcendentals (D48CWorkOrder.md C-9; the
- * sentence every port's wrapper carries): docstring of exp, exp10, ln, log10,
- * pow, pown and rootn on Decimal128 and DecimalContext (Rounding: __init__.py). */
-PyDoc_STRVAR(transcendental_gap_doc,
-    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
-
-/* lnp1 / log2p1 / log10p1 / expm1 / exp10m1 (LogP1ExpM1WorkOrder.md): accurate for x
- * near 0, with their own form of the gap sentence. */
-PyDoc_STRVAR(near_one_gap_doc,
-    "Correctly rounded, except that a result very close to a rounding boundary can be 1 ulp off in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
-
 static PyMethodDef Decimal128_methods[] = {
-    {"compare", (PyCFunction)Decimal128_compare, METH_O, NULL},
-    {"total_ordering", (PyCFunction)Decimal128_total_ordering, METH_O, NULL},
-    {"total_magnitude_ordering", (PyCFunction)Decimal128_total_magnitude_ordering, METH_O, NULL},
-    {"is_totally_ordered_below_or_equal_to", (PyCFunction)Decimal128_is_totally_ordered_below_or_equal_to, METH_O, NULL},
-    {"is_totally_ordered_by_magnitude_below_or_equal_to", (PyCFunction)Decimal128_is_totally_ordered_by_magnitude_below_or_equal_to, METH_O, NULL},
-    {"copy_sign", (PyCFunction)Decimal128_copy_sign, METH_O, NULL},
-    {"remainder_near", (PyCFunction)Decimal128_remainder_near, METH_O, NULL},
-    {"remainder_trunc", (PyCFunction)Decimal128_remainder_trunc, METH_O, NULL},
-    {"same_quantum", (PyCFunction)Decimal128_same_quantum, METH_O, NULL},
-    {"quantum_exponent", (PyCFunction)Decimal128_quantum_exponent, METH_NOARGS, NULL},
-    {"next_up", (PyCFunction)Decimal128_next_up, METH_NOARGS, NULL},
-    {"next_down", (PyCFunction)Decimal128_next_down, METH_NOARGS, NULL},
-    {"round_to_integral", (PyCFunction)Decimal128_round_to_integral, METH_NOARGS, NULL},
-    {"quantize", (PyCFunction)Decimal128_quantize, METH_O, NULL},
-    {"logb", (PyCFunction)Decimal128_logb, METH_NOARGS, NULL},
-    {"scaleb", (PyCFunction)Decimal128_scaleb, METH_VARARGS, NULL},
-    {"strip_trailing_zeros", (PyCFunction)Decimal128_strip_trailing_zeros, METH_NOARGS, NULL},
-    {"sqrt", (PyCFunction)Decimal128_sqrt, METH_NOARGS, NULL},
-    {"square", (PyCFunction)Decimal128_square, METH_NOARGS, NULL},
-    {"fma", (PyCFunction)Decimal128_fma, METH_VARARGS, NULL},
-    {"exp", (PyCFunction)Decimal128_exp, METH_NOARGS, transcendental_gap_doc},
-    {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, transcendental_gap_doc},
-    {"ln", (PyCFunction)Decimal128_ln, METH_NOARGS, transcendental_gap_doc},
-    {"log10", (PyCFunction)Decimal128_log10, METH_NOARGS, transcendental_gap_doc},
-    {"lnp1", (PyCFunction)Decimal128_lnp1, METH_NOARGS, near_one_gap_doc},
-    {"log2p1", (PyCFunction)Decimal128_log2p1, METH_NOARGS, near_one_gap_doc},
-    {"log10p1", (PyCFunction)Decimal128_log10p1, METH_NOARGS, near_one_gap_doc},
-    {"expm1", (PyCFunction)Decimal128_expm1, METH_NOARGS, near_one_gap_doc},
-    {"exp10m1", (PyCFunction)Decimal128_exp10m1, METH_NOARGS, near_one_gap_doc},
-    {"pow", (PyCFunction)Decimal128_pow, METH_O, transcendental_gap_doc},
-    {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, transcendental_gap_doc},
-    {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, transcendental_gap_doc},
-    {"compound", (PyCFunction)Decimal128_compound, METH_VARARGS, NULL},
-    {"to_string", (PyCFunction)Decimal128_to_string, METH_VARARGS, NULL},
-    {"to_bid128", (PyCFunction)Decimal128_to_bid128, METH_NOARGS, NULL},
-    {"to_dpd128", (PyCFunction)Decimal128_to_dpd128, METH_NOARGS, NULL},
-    {"to_int64", (PyCFunction)Decimal128_to_int64, METH_NOARGS, NULL},
-    {"to_uint64", (PyCFunction)Decimal128_to_uint64, METH_NOARGS, NULL},
+    {"compare", (PyCFunction)Decimal128_compare, METH_O, Decimal128_compare_doc},
+    {"total_ordering", (PyCFunction)Decimal128_total_ordering, METH_O, Decimal128_total_ordering_doc},
+    {"total_magnitude_ordering", (PyCFunction)Decimal128_total_magnitude_ordering, METH_O, Decimal128_total_magnitude_ordering_doc},
+    {"is_totally_ordered_below_or_equal_to", (PyCFunction)Decimal128_is_totally_ordered_below_or_equal_to, METH_O, Decimal128_is_totally_ordered_below_or_equal_to_doc},
+    {"is_totally_ordered_by_magnitude_below_or_equal_to", (PyCFunction)Decimal128_is_totally_ordered_by_magnitude_below_or_equal_to, METH_O, Decimal128_is_totally_ordered_by_magnitude_below_or_equal_to_doc},
+    {"copy_sign", (PyCFunction)Decimal128_copy_sign, METH_O, Decimal128_copy_sign_doc},
+    {"remainder_near", (PyCFunction)Decimal128_remainder_near, METH_O, Decimal128_remainder_near_doc},
+    {"remainder_trunc", (PyCFunction)Decimal128_remainder_trunc, METH_O, Decimal128_remainder_trunc_doc},
+    {"same_quantum", (PyCFunction)Decimal128_same_quantum, METH_O, Decimal128_same_quantum_doc},
+    {"quantum_exponent", (PyCFunction)Decimal128_quantum_exponent, METH_NOARGS, Decimal128_quantum_exponent_doc},
+    {"next_up", (PyCFunction)Decimal128_next_up, METH_NOARGS, Decimal128_next_up_doc},
+    {"next_down", (PyCFunction)Decimal128_next_down, METH_NOARGS, Decimal128_next_down_doc},
+    {"round_to_integral", (PyCFunction)Decimal128_round_to_integral, METH_NOARGS, Decimal128_round_to_integral_doc},
+    {"quantize", (PyCFunction)Decimal128_quantize, METH_O, Decimal128_quantize_doc},
+    {"logb", (PyCFunction)Decimal128_logb, METH_NOARGS, Decimal128_logb_doc},
+    {"scaleb", (PyCFunction)Decimal128_scaleb, METH_VARARGS, Decimal128_scaleb_doc},
+    {"strip_trailing_zeros", (PyCFunction)Decimal128_strip_trailing_zeros, METH_NOARGS, Decimal128_strip_trailing_zeros_doc},
+    {"sqrt", (PyCFunction)Decimal128_sqrt, METH_NOARGS, Decimal128_sqrt_doc},
+    {"square", (PyCFunction)Decimal128_square, METH_NOARGS, Decimal128_square_doc},
+    {"fma", (PyCFunction)Decimal128_fma, METH_VARARGS, Decimal128_fma_doc},
+    {"exp", (PyCFunction)Decimal128_exp, METH_NOARGS, Decimal128_exp_doc},
+    {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, Decimal128_exp10_doc},
+    {"ln", (PyCFunction)Decimal128_ln, METH_NOARGS, Decimal128_ln_doc},
+    {"log10", (PyCFunction)Decimal128_log10, METH_NOARGS, Decimal128_log10_doc},
+    {"lnp1", (PyCFunction)Decimal128_lnp1, METH_NOARGS, Decimal128_lnp1_doc},
+    {"log2p1", (PyCFunction)Decimal128_log2p1, METH_NOARGS, Decimal128_log2p1_doc},
+    {"log10p1", (PyCFunction)Decimal128_log10p1, METH_NOARGS, Decimal128_log10p1_doc},
+    {"expm1", (PyCFunction)Decimal128_expm1, METH_NOARGS, Decimal128_expm1_doc},
+    {"exp10m1", (PyCFunction)Decimal128_exp10m1, METH_NOARGS, Decimal128_exp10m1_doc},
+    {"pow", (PyCFunction)Decimal128_pow, METH_O, Decimal128_pow_doc},
+    {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, Decimal128_pown_doc},
+    {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, Decimal128_rootn_doc},
+    {"compound", (PyCFunction)Decimal128_compound, METH_VARARGS, Decimal128_compound_doc},
+    {"to_string", (PyCFunction)Decimal128_to_string, METH_VARARGS, Decimal128_to_string_doc},
+    {"to_bid128", (PyCFunction)Decimal128_to_bid128, METH_NOARGS, Decimal128_to_bid128_doc},
+    {"to_dpd128", (PyCFunction)Decimal128_to_dpd128, METH_NOARGS, Decimal128_to_dpd128_doc},
+    {"to_int64", (PyCFunction)Decimal128_to_int64, METH_NOARGS, Decimal128_to_int64_doc},
+    {"to_uint64", (PyCFunction)Decimal128_to_uint64, METH_NOARGS, Decimal128_to_uint64_doc},
     {"__format__", (PyCFunction)Decimal128_format, METH_VARARGS, NULL},
     
     /* Static methods */
-    {"parse", (PyCFunction)Decimal128_parse, METH_VARARGS | METH_STATIC, NULL},
-    {"parse_or_nan", (PyCFunction)Decimal128_parse_or_nan, METH_VARARGS | METH_STATIC, NULL},
-    {"minimum", (PyCFunction)Decimal128_minimum, METH_VARARGS | METH_STATIC, NULL},
-    {"maximum", (PyCFunction)Decimal128_maximum, METH_VARARGS | METH_STATIC, NULL},
-    {"minimum_number", (PyCFunction)Decimal128_minimum_number, METH_VARARGS | METH_STATIC, NULL},
-    {"maximum_number", (PyCFunction)Decimal128_maximum_number, METH_VARARGS | METH_STATIC, NULL},
-    {"minimum_magnitude", (PyCFunction)Decimal128_minimum_magnitude, METH_VARARGS | METH_STATIC, NULL},
-    {"maximum_magnitude", (PyCFunction)Decimal128_maximum_magnitude, METH_VARARGS | METH_STATIC, NULL},
-    {"minimum_magnitude_number", (PyCFunction)Decimal128_minimum_magnitude_number, METH_VARARGS | METH_STATIC, NULL},
-    {"maximum_magnitude_number", (PyCFunction)Decimal128_maximum_magnitude_number, METH_VARARGS | METH_STATIC, NULL},
+    {"parse", (PyCFunction)Decimal128_parse, METH_VARARGS | METH_STATIC, Decimal128_parse_doc},
+    {"parse_or_nan", (PyCFunction)Decimal128_parse_or_nan, METH_VARARGS | METH_STATIC, Decimal128_parse_or_nan_doc},
+    {"minimum", (PyCFunction)Decimal128_minimum, METH_VARARGS | METH_STATIC, Decimal128_minimum_doc},
+    {"maximum", (PyCFunction)Decimal128_maximum, METH_VARARGS | METH_STATIC, Decimal128_maximum_doc},
+    {"minimum_number", (PyCFunction)Decimal128_minimum_number, METH_VARARGS | METH_STATIC, Decimal128_minimum_number_doc},
+    {"maximum_number", (PyCFunction)Decimal128_maximum_number, METH_VARARGS | METH_STATIC, Decimal128_maximum_number_doc},
+    {"minimum_magnitude", (PyCFunction)Decimal128_minimum_magnitude, METH_VARARGS | METH_STATIC, Decimal128_minimum_magnitude_doc},
+    {"maximum_magnitude", (PyCFunction)Decimal128_maximum_magnitude, METH_VARARGS | METH_STATIC, Decimal128_maximum_magnitude_doc},
+    {"minimum_magnitude_number", (PyCFunction)Decimal128_minimum_magnitude_number, METH_VARARGS | METH_STATIC, Decimal128_minimum_magnitude_number_doc},
+    {"maximum_magnitude_number", (PyCFunction)Decimal128_maximum_magnitude_number, METH_VARARGS | METH_STATIC, Decimal128_maximum_magnitude_number_doc},
     
     /* Class methods */
-    {"from_bid128", (PyCFunction)Decimal128_from_bid128, METH_O | METH_CLASS, NULL},
-    {"from_bid64", (PyCFunction)Decimal128_from_bid64, METH_O | METH_CLASS, NULL},
-    {"from_dpd128", (PyCFunction)Decimal128_from_dpd128, METH_O | METH_CLASS, NULL},
-    {"from_dpd64", (PyCFunction)Decimal128_from_dpd64, METH_O | METH_CLASS, NULL},
+    {"from_bid128", (PyCFunction)Decimal128_from_bid128, METH_O | METH_CLASS, Decimal128_from_bid128_doc},
+    {"from_bid64", (PyCFunction)Decimal128_from_bid64, METH_O | METH_CLASS, Decimal128_from_bid64_doc},
+    {"from_dpd128", (PyCFunction)Decimal128_from_dpd128, METH_O | METH_CLASS, Decimal128_from_dpd128_doc},
+    {"from_dpd64", (PyCFunction)Decimal128_from_dpd64, METH_O | METH_CLASS, Decimal128_from_dpd64_doc},
     {NULL, NULL, 0, NULL}
 };
 
 static PyGetSetDef Decimal128_getset[] = {
-    {"is_nan", (getter)Decimal128_is_nan, NULL, NULL, NULL},
-    {"is_signaling_nan", (getter)Decimal128_is_signaling_nan, NULL, NULL, NULL},
-    {"is_finite", (getter)Decimal128_is_finite, NULL, NULL, NULL},
-    {"is_infinite", (getter)Decimal128_is_infinite, NULL, NULL, NULL},
-    {"is_zero", (getter)Decimal128_is_zero, NULL, NULL, NULL},
-    {"is_normal", (getter)Decimal128_is_normal, NULL, NULL, NULL},
-    {"is_subnormal", (getter)Decimal128_is_subnormal, NULL, NULL, NULL},
-    {"is_canonical", (getter)Decimal128_is_canonical, NULL, NULL, NULL},
-    {"is_negative", (getter)Decimal128_is_negative, NULL, NULL, NULL},
-    {"fits_int64", (getter)Decimal128_fits_int64, NULL, NULL, NULL},
-    {"fits_uint64", (getter)Decimal128_fits_uint64, NULL, NULL, NULL},
-    {"decimal_class", (getter)Decimal128_decimal_class, NULL, NULL, NULL},
+    {"is_nan", (getter)Decimal128_is_nan, NULL, Decimal128_is_nan_doc, NULL},
+    {"is_signaling_nan", (getter)Decimal128_is_signaling_nan, NULL, Decimal128_is_signaling_nan_doc, NULL},
+    {"is_finite", (getter)Decimal128_is_finite, NULL, Decimal128_is_finite_doc, NULL},
+    {"is_infinite", (getter)Decimal128_is_infinite, NULL, Decimal128_is_infinite_doc, NULL},
+    {"is_zero", (getter)Decimal128_is_zero, NULL, Decimal128_is_zero_doc, NULL},
+    {"is_normal", (getter)Decimal128_is_normal, NULL, Decimal128_is_normal_doc, NULL},
+    {"is_subnormal", (getter)Decimal128_is_subnormal, NULL, Decimal128_is_subnormal_doc, NULL},
+    {"is_canonical", (getter)Decimal128_is_canonical, NULL, Decimal128_is_canonical_doc, NULL},
+    {"is_negative", (getter)Decimal128_is_negative, NULL, Decimal128_is_negative_doc, NULL},
+    {"fits_int64", (getter)Decimal128_fits_int64, NULL, Decimal128_fits_int64_doc, NULL},
+    {"fits_uint64", (getter)Decimal128_fits_uint64, NULL, Decimal128_fits_uint64_doc, NULL},
+    {"decimal_class", (getter)Decimal128_decimal_class, NULL, Decimal128_decimal_class_doc, NULL},
     {NULL, NULL, NULL, NULL, NULL}
 };
 
@@ -1175,10 +1763,10 @@ static PyObject *DecimalContext_repr(DecimalContextObject *self) {
 }
 
 static PyGetSetDef DecimalContext_getset[] = {
-    {"rounding", (getter)DecimalContext_get_rounding, (setter)DecimalContext_set_rounding, NULL, NULL},
-    {"flags", (getter)DecimalContext_get_flags, (setter)DecimalContext_set_flags, NULL, NULL},
-    {"traps", (getter)DecimalContext_get_traps, (setter)DecimalContext_set_traps, NULL, NULL},
-    {"raised_flags", (getter)DecimalContext_get_raised_flags, NULL, NULL, NULL},
+    {"rounding", (getter)DecimalContext_get_rounding, (setter)DecimalContext_set_rounding, DecimalContext_rounding_doc, NULL},
+    {"flags", (getter)DecimalContext_get_flags, (setter)DecimalContext_set_flags, DecimalContext_flags_doc, NULL},
+    {"traps", (getter)DecimalContext_get_traps, (setter)DecimalContext_set_traps, DecimalContext_traps_doc, NULL},
+    {"raised_flags", (getter)DecimalContext_get_raised_flags, NULL, DecimalContext_raised_flags_doc, NULL},
     {NULL, NULL, NULL, NULL, NULL}
 };
 
@@ -1532,52 +2120,52 @@ static PyObject *DecimalContext_parse_or_nan(DecimalContextObject *self, PyObjec
 }
 
 static PyMethodDef DecimalContext_methods[] = {
-    {"add", (PyCFunction)DecimalContext_add, METH_VARARGS, NULL},
-    {"subtract", (PyCFunction)DecimalContext_subtract, METH_VARARGS, NULL},
-    {"multiply", (PyCFunction)DecimalContext_multiply, METH_VARARGS, NULL},
-    {"divide", (PyCFunction)DecimalContext_divide, METH_VARARGS, NULL},
-    {"fma", (PyCFunction)DecimalContext_fma, METH_VARARGS, NULL},
-    {"square_root", (PyCFunction)DecimalContext_square_root, METH_VARARGS, NULL},
-    {"square", (PyCFunction)DecimalContext_square, METH_VARARGS, NULL},
-    {"integer_divide", (PyCFunction)DecimalContext_integer_divide, METH_VARARGS, NULL},
-    {"remainder_trunc", (PyCFunction)DecimalContext_remainder_trunc, METH_VARARGS, NULL},
-    {"remainder_near", (PyCFunction)DecimalContext_remainder_near, METH_VARARGS, NULL},
-    {"compare", (PyCFunction)DecimalContext_compare, METH_VARARGS, NULL},
-    {"compare_signaling", (PyCFunction)DecimalContext_compare_signaling, METH_VARARGS, NULL},
-    {"minimum", (PyCFunction)DecimalContext_minimum, METH_VARARGS, NULL},
-    {"maximum", (PyCFunction)DecimalContext_maximum, METH_VARARGS, NULL},
-    {"minimum_number", (PyCFunction)DecimalContext_minimum_number, METH_VARARGS, NULL},
-    {"maximum_number", (PyCFunction)DecimalContext_maximum_number, METH_VARARGS, NULL},
-    {"minimum_magnitude", (PyCFunction)DecimalContext_minimum_magnitude, METH_VARARGS, NULL},
-    {"maximum_magnitude", (PyCFunction)DecimalContext_maximum_magnitude, METH_VARARGS, NULL},
-    {"minimum_magnitude_number", (PyCFunction)DecimalContext_minimum_magnitude_number, METH_VARARGS, NULL},
-    {"maximum_magnitude_number", (PyCFunction)DecimalContext_maximum_magnitude_number, METH_VARARGS, NULL},
-    {"round_to_integral", (PyCFunction)DecimalContext_round_to_integral, METH_VARARGS, NULL},
-    {"convert_to_integer", (PyCFunction)DecimalContext_convert_to_integer, METH_VARARGS, NULL},
-    {"convert_to_integer_signaling_inexact", (PyCFunction)DecimalContext_convert_to_integer_signaling_inexact, METH_VARARGS, NULL},
-    {"convert_to_unsigned_integer", (PyCFunction)DecimalContext_convert_to_unsigned_integer, METH_VARARGS, NULL},
-    {"convert_to_unsigned_integer_signaling_inexact", (PyCFunction)DecimalContext_convert_to_unsigned_integer_signaling_inexact, METH_VARARGS, NULL},
-    {"quantize", (PyCFunction)DecimalContext_quantize, METH_VARARGS, NULL},
-    {"strip_trailing_zeros", (PyCFunction)DecimalContext_strip_trailing_zeros, METH_VARARGS, NULL},
-    {"logb", (PyCFunction)DecimalContext_logb, METH_VARARGS, NULL},
-    {"scaleb", (PyCFunction)DecimalContext_scaleb, METH_VARARGS, NULL},
-    {"exp", (PyCFunction)DecimalContext_exp, METH_VARARGS, transcendental_gap_doc},
-    {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, transcendental_gap_doc},
-    {"ln", (PyCFunction)DecimalContext_ln, METH_VARARGS, transcendental_gap_doc},
-    {"log10", (PyCFunction)DecimalContext_log10, METH_VARARGS, transcendental_gap_doc},
-    {"lnp1", (PyCFunction)DecimalContext_lnp1, METH_VARARGS, near_one_gap_doc},
-    {"log2p1", (PyCFunction)DecimalContext_log2p1, METH_VARARGS, near_one_gap_doc},
-    {"log10p1", (PyCFunction)DecimalContext_log10p1, METH_VARARGS, near_one_gap_doc},
-    {"expm1", (PyCFunction)DecimalContext_expm1, METH_VARARGS, near_one_gap_doc},
-    {"exp10m1", (PyCFunction)DecimalContext_exp10m1, METH_VARARGS, near_one_gap_doc},
-    {"pow", (PyCFunction)DecimalContext_pow, METH_VARARGS, transcendental_gap_doc},
-    {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, transcendental_gap_doc},
-    {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, transcendental_gap_doc},
-    {"compound", (PyCFunction)DecimalContext_compound, METH_VARARGS, NULL},
-    {"quantum_exponent", (PyCFunction)DecimalContext_quantum_exponent, METH_VARARGS, NULL},
-    {"parse_or_nan", (PyCFunction)DecimalContext_parse_or_nan, METH_VARARGS, NULL},
-    {"clear_flags", (PyCFunction)DecimalContext_clear_flags, METH_NOARGS, NULL},
-    {"copy", (PyCFunction)DecimalContext_copy, METH_NOARGS, NULL},
+    {"add", (PyCFunction)DecimalContext_add, METH_VARARGS, DecimalContext_add_doc},
+    {"subtract", (PyCFunction)DecimalContext_subtract, METH_VARARGS, DecimalContext_subtract_doc},
+    {"multiply", (PyCFunction)DecimalContext_multiply, METH_VARARGS, DecimalContext_multiply_doc},
+    {"divide", (PyCFunction)DecimalContext_divide, METH_VARARGS, DecimalContext_divide_doc},
+    {"fma", (PyCFunction)DecimalContext_fma, METH_VARARGS, DecimalContext_fma_doc},
+    {"square_root", (PyCFunction)DecimalContext_square_root, METH_VARARGS, DecimalContext_square_root_doc},
+    {"square", (PyCFunction)DecimalContext_square, METH_VARARGS, DecimalContext_square_doc},
+    {"integer_divide", (PyCFunction)DecimalContext_integer_divide, METH_VARARGS, DecimalContext_integer_divide_doc},
+    {"remainder_trunc", (PyCFunction)DecimalContext_remainder_trunc, METH_VARARGS, DecimalContext_remainder_trunc_doc},
+    {"remainder_near", (PyCFunction)DecimalContext_remainder_near, METH_VARARGS, DecimalContext_remainder_near_doc},
+    {"compare", (PyCFunction)DecimalContext_compare, METH_VARARGS, DecimalContext_compare_doc},
+    {"compare_signaling", (PyCFunction)DecimalContext_compare_signaling, METH_VARARGS, DecimalContext_compare_signaling_doc},
+    {"minimum", (PyCFunction)DecimalContext_minimum, METH_VARARGS, DecimalContext_minimum_doc},
+    {"maximum", (PyCFunction)DecimalContext_maximum, METH_VARARGS, DecimalContext_maximum_doc},
+    {"minimum_number", (PyCFunction)DecimalContext_minimum_number, METH_VARARGS, DecimalContext_minimum_number_doc},
+    {"maximum_number", (PyCFunction)DecimalContext_maximum_number, METH_VARARGS, DecimalContext_maximum_number_doc},
+    {"minimum_magnitude", (PyCFunction)DecimalContext_minimum_magnitude, METH_VARARGS, DecimalContext_minimum_magnitude_doc},
+    {"maximum_magnitude", (PyCFunction)DecimalContext_maximum_magnitude, METH_VARARGS, DecimalContext_maximum_magnitude_doc},
+    {"minimum_magnitude_number", (PyCFunction)DecimalContext_minimum_magnitude_number, METH_VARARGS, DecimalContext_minimum_magnitude_number_doc},
+    {"maximum_magnitude_number", (PyCFunction)DecimalContext_maximum_magnitude_number, METH_VARARGS, DecimalContext_maximum_magnitude_number_doc},
+    {"round_to_integral", (PyCFunction)DecimalContext_round_to_integral, METH_VARARGS, DecimalContext_round_to_integral_doc},
+    {"convert_to_integer", (PyCFunction)DecimalContext_convert_to_integer, METH_VARARGS, DecimalContext_convert_to_integer_doc},
+    {"convert_to_integer_signaling_inexact", (PyCFunction)DecimalContext_convert_to_integer_signaling_inexact, METH_VARARGS, DecimalContext_convert_to_integer_signaling_inexact_doc},
+    {"convert_to_unsigned_integer", (PyCFunction)DecimalContext_convert_to_unsigned_integer, METH_VARARGS, DecimalContext_convert_to_unsigned_integer_doc},
+    {"convert_to_unsigned_integer_signaling_inexact", (PyCFunction)DecimalContext_convert_to_unsigned_integer_signaling_inexact, METH_VARARGS, DecimalContext_convert_to_unsigned_integer_signaling_inexact_doc},
+    {"quantize", (PyCFunction)DecimalContext_quantize, METH_VARARGS, DecimalContext_quantize_doc},
+    {"strip_trailing_zeros", (PyCFunction)DecimalContext_strip_trailing_zeros, METH_VARARGS, DecimalContext_strip_trailing_zeros_doc},
+    {"logb", (PyCFunction)DecimalContext_logb, METH_VARARGS, DecimalContext_logb_doc},
+    {"scaleb", (PyCFunction)DecimalContext_scaleb, METH_VARARGS, DecimalContext_scaleb_doc},
+    {"exp", (PyCFunction)DecimalContext_exp, METH_VARARGS, DecimalContext_exp_doc},
+    {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, DecimalContext_exp10_doc},
+    {"ln", (PyCFunction)DecimalContext_ln, METH_VARARGS, DecimalContext_ln_doc},
+    {"log10", (PyCFunction)DecimalContext_log10, METH_VARARGS, DecimalContext_log10_doc},
+    {"lnp1", (PyCFunction)DecimalContext_lnp1, METH_VARARGS, DecimalContext_lnp1_doc},
+    {"log2p1", (PyCFunction)DecimalContext_log2p1, METH_VARARGS, DecimalContext_log2p1_doc},
+    {"log10p1", (PyCFunction)DecimalContext_log10p1, METH_VARARGS, DecimalContext_log10p1_doc},
+    {"expm1", (PyCFunction)DecimalContext_expm1, METH_VARARGS, DecimalContext_expm1_doc},
+    {"exp10m1", (PyCFunction)DecimalContext_exp10m1, METH_VARARGS, DecimalContext_exp10m1_doc},
+    {"pow", (PyCFunction)DecimalContext_pow, METH_VARARGS, DecimalContext_pow_doc},
+    {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, DecimalContext_pown_doc},
+    {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, DecimalContext_rootn_doc},
+    {"compound", (PyCFunction)DecimalContext_compound, METH_VARARGS, DecimalContext_compound_doc},
+    {"quantum_exponent", (PyCFunction)DecimalContext_quantum_exponent, METH_VARARGS, DecimalContext_quantum_exponent_doc},
+    {"parse_or_nan", (PyCFunction)DecimalContext_parse_or_nan, METH_VARARGS, DecimalContext_parse_or_nan_doc},
+    {"clear_flags", (PyCFunction)DecimalContext_clear_flags, METH_NOARGS, DecimalContext_clear_flags_doc},
+    {"copy", (PyCFunction)DecimalContext_copy, METH_NOARGS, DecimalContext_copy_doc},
     {NULL, NULL, 0, NULL}
 };
 
@@ -1938,27 +2526,27 @@ static PyObject *Finance_init(PyObject *self, PyObject *args, PyObject *kwds) {
 }
 
 static PyMethodDef Finance_methods[] = {
-    {"simple_interest", Finance_simple_interest, METH_VARARGS, NULL},
-    {"compound_interest", Finance_compound_interest, METH_VARARGS, NULL},
-    {"effective_annual_rate", Finance_effective_annual_rate, METH_VARARGS, NULL},
-    {"mortgage_payment", Finance_mortgage_payment, METH_VARARGS, NULL},
-    {"amortization_schedule", Finance_amortization_schedule, METH_VARARGS, NULL},
-    {"present_value_annuity", Finance_present_value_annuity, METH_VARARGS, NULL},
-    {"future_value_annuity", Finance_future_value_annuity, METH_VARARGS, NULL},
-    {"present_value", Finance_present_value, METH_VARARGS, NULL},
-    {"future_value", Finance_future_value, METH_VARARGS, NULL},
-    {"cagr", Finance_cagr, METH_VARARGS, NULL},
-    {"npv", Finance_npv, METH_VARARGS, NULL},
-    {"irr", Finance_irr, METH_VARARGS, NULL},
-    {"irr_default", Finance_irr_default, METH_O, NULL},
-    {"mirr", Finance_mirr, METH_VARARGS, NULL},
+    {"simple_interest", Finance_simple_interest, METH_VARARGS, Finance_simple_interest_doc},
+    {"compound_interest", Finance_compound_interest, METH_VARARGS, Finance_compound_interest_doc},
+    {"effective_annual_rate", Finance_effective_annual_rate, METH_VARARGS, Finance_effective_annual_rate_doc},
+    {"mortgage_payment", Finance_mortgage_payment, METH_VARARGS, Finance_mortgage_payment_doc},
+    {"amortization_schedule", Finance_amortization_schedule, METH_VARARGS, Finance_amortization_schedule_doc},
+    {"present_value_annuity", Finance_present_value_annuity, METH_VARARGS, Finance_present_value_annuity_doc},
+    {"future_value_annuity", Finance_future_value_annuity, METH_VARARGS, Finance_future_value_annuity_doc},
+    {"present_value", Finance_present_value, METH_VARARGS, Finance_present_value_doc},
+    {"future_value", Finance_future_value, METH_VARARGS, Finance_future_value_doc},
+    {"cagr", Finance_cagr, METH_VARARGS, Finance_cagr_doc},
+    {"npv", Finance_npv, METH_VARARGS, Finance_npv_doc},
+    {"irr", Finance_irr, METH_VARARGS, Finance_irr_doc},
+    {"irr_default", Finance_irr_default, METH_O, Finance_irr_default_doc},
+    {"mirr", Finance_mirr, METH_VARARGS, Finance_mirr_doc},
     {NULL, NULL, 0, NULL}
 };
 
 /* Module methods */
 static PyMethodDef module_methods[] = {
-    {"getcontext", decimal128_getcontext, METH_NOARGS, "get thread-local context"},
-    {"setcontext", decimal128_setcontext, METH_O, "set thread-local context"},
+    {"getcontext", decimal128_getcontext, METH_NOARGS, module_getcontext_doc},
+    {"setcontext", decimal128_setcontext, METH_O, module_setcontext_doc},
     {"_add_rnd", _add_rnd, METH_VARARGS, NULL},
     {"_subtract_rnd", _subtract_rnd, METH_VARARGS, NULL},
     {"_multiply_rnd", _multiply_rnd, METH_VARARGS, NULL},
@@ -1988,6 +2576,7 @@ static PyMethodDef module_methods[] = {
 
 /* Slots and specs for dynamic type initialization (Limited API compliant) */
 static PyType_Slot Decimal128_slots[] = {
+    {Py_tp_doc, (void *)Decimal128_type_doc},
     {Py_tp_new, Decimal128_new},
     {Py_tp_init, Decimal128_init},
     {Py_tp_dealloc, Decimal128_dealloc},
@@ -2018,6 +2607,7 @@ static PyType_Spec Decimal128_spec = {
 };
 
 static PyType_Slot DecimalContext_slots[] = {
+    {Py_tp_doc, (void *)DecimalContext_type_doc},
     {Py_tp_new, DecimalContext_new},
     {Py_tp_init, DecimalContext_init},
     {Py_tp_repr, DecimalContext_repr},
@@ -2035,6 +2625,7 @@ static PyType_Spec DecimalContext_spec = {
 };
 
 static PyType_Slot LocalContext_slots[] = {
+    {Py_tp_doc, (void *)localcontext_type_doc},
     {Py_tp_new, LocalContext_new},
     {Py_tp_init, LocalContext_init},
     {Py_tp_dealloc, LocalContext_dealloc},
@@ -2079,73 +2670,14 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     PyObject *IntEnum = PyObject_GetAttrString(enum_mod, "IntEnum");
     PyObject *IntFlag = PyObject_GetAttrString(enum_mod, "IntFlag");
     
-    /* Rounding enum */
-    PyObject *rounding_dict = PyDict_New();
-    PyDict_SetItemString(rounding_dict, "TIES_TO_EVEN", PyLong_FromLong(0));
-    PyDict_SetItemString(rounding_dict, "TIES_TO_AWAY", PyLong_FromLong(1));
-    PyDict_SetItemString(rounding_dict, "TOWARD_ZERO", PyLong_FromLong(2));
-    PyDict_SetItemString(rounding_dict, "TOWARD_POSITIVE", PyLong_FromLong(3));
-    PyDict_SetItemString(rounding_dict, "TOWARD_NEGATIVE", PyLong_FromLong(4));
-    PyObject *rounding_args = PyTuple_Pack(2, PyUnicode_FromString("Rounding"), rounding_dict);
-    RoundingClass = PyObject_CallObject(IntEnum, rounding_args);
-    Py_DECREF(rounding_dict);
-    Py_DECREF(rounding_args);
-    PyModule_AddObject(m, "Rounding", RoundingClass);
-
-    /* DecimalFlags enum */
-    PyObject *flags_dict = PyDict_New();
-    PyDict_SetItemString(flags_dict, "INVALID_OPERATION", PyLong_FromLong(1 << 0));
-    PyDict_SetItemString(flags_dict, "DIVISION_BY_ZERO", PyLong_FromLong(1 << 1));
-    PyDict_SetItemString(flags_dict, "OVERFLOW", PyLong_FromLong(1 << 2));
-    PyDict_SetItemString(flags_dict, "UNDERFLOW", PyLong_FromLong(1 << 3));
-    PyDict_SetItemString(flags_dict, "INEXACT", PyLong_FromLong(1 << 4));
-    PyObject *flags_args = PyTuple_Pack(2, PyUnicode_FromString("DecimalFlags"), flags_dict);
-    DecimalFlagsClass = PyObject_CallObject(IntFlag, flags_args);
-    Py_DECREF(flags_dict);
-    Py_DECREF(flags_args);
-    PyModule_AddObject(m, "DecimalFlags", DecimalFlagsClass);
-
-    /* DecimalComparison enum */
-    PyObject *cmp_dict = PyDict_New();
-    PyDict_SetItemString(cmp_dict, "ASCENDING", PyLong_FromLong(0));
-    PyDict_SetItemString(cmp_dict, "EQUAL", PyLong_FromLong(1));
-    PyDict_SetItemString(cmp_dict, "DESCENDING", PyLong_FromLong(2));
-    PyDict_SetItemString(cmp_dict, "UNORDERED", PyLong_FromLong(3));
-    PyObject *cmp_args = PyTuple_Pack(2, PyUnicode_FromString("DecimalComparison"), cmp_dict);
-    DecimalComparisonClass = PyObject_CallObject(IntEnum, cmp_args);
-    Py_DECREF(cmp_dict);
-    Py_DECREF(cmp_args);
-    PyModule_AddObject(m, "DecimalComparison", DecimalComparisonClass);
-
-    /* DecimalClass enum */
-    PyObject *ieee_dict = PyDict_New();
-    PyDict_SetItemString(ieee_dict, "SIGNALING_NAN", PyLong_FromLong(0));
-    PyDict_SetItemString(ieee_dict, "QUIET_NAN", PyLong_FromLong(1));
-    PyDict_SetItemString(ieee_dict, "NEGATIVE_INFINITY", PyLong_FromLong(2));
-    PyDict_SetItemString(ieee_dict, "NEGATIVE_NORMAL", PyLong_FromLong(3));
-    PyDict_SetItemString(ieee_dict, "NEGATIVE_SUBNORMAL", PyLong_FromLong(4));
-    PyDict_SetItemString(ieee_dict, "NEGATIVE_ZERO", PyLong_FromLong(5));
-    PyDict_SetItemString(ieee_dict, "POSITIVE_ZERO", PyLong_FromLong(6));
-    PyDict_SetItemString(ieee_dict, "POSITIVE_SUBNORMAL", PyLong_FromLong(7));
-    PyDict_SetItemString(ieee_dict, "POSITIVE_NORMAL", PyLong_FromLong(8));
-    PyDict_SetItemString(ieee_dict, "POSITIVE_INFINITY", PyLong_FromLong(9));
-    PyObject *ieee_args = PyTuple_Pack(2, PyUnicode_FromString("DecimalClass"), ieee_dict);
-    DecimalClassClass = PyObject_CallObject(IntEnum, ieee_args);
-    Py_DECREF(ieee_dict);
-    Py_DECREF(ieee_args);
-    PyModule_AddObject(m, "DecimalClass", DecimalClassClass);
-
-    /* DecimalStyle enum */
-    PyObject *style_dict = PyDict_New();
-    PyDict_SetItemString(style_dict, "AUTOMATIC", PyLong_FromLong(0));
-    PyDict_SetItemString(style_dict, "EXPONENTIAL", PyLong_FromLong(1));
-    PyDict_SetItemString(style_dict, "ENGINEERING", PyLong_FromLong(2));
-    PyDict_SetItemString(style_dict, "COEFFICIENT_EXPONENT", PyLong_FromLong(3));
-    PyObject *style_args = PyTuple_Pack(2, PyUnicode_FromString("DecimalStyle"), style_dict);
-    DecimalStyleClass = PyObject_CallObject(IntEnum, style_args);
-    Py_DECREF(style_dict);
-    Py_DECREF(style_args);
-    PyModule_AddObject(m, "DecimalStyle", DecimalStyleClass);
+    RoundingClass = make_enum(m, IntEnum, "Rounding", Rounding_members, Rounding_type_doc);
+    DecimalFlagsClass = make_enum(m, IntFlag, "DecimalFlags", DecimalFlags_members, DecimalFlags_type_doc);
+    DecimalComparisonClass = make_enum(m, IntEnum, "DecimalComparison", DecimalComparison_members,
+                                       DecimalComparison_type_doc);
+    DecimalClassClass = make_enum(m, IntEnum, "DecimalClass", DecimalClass_members, DecimalClass_type_doc);
+    DecimalStyleClass = make_enum(m, IntEnum, "DecimalStyle", DecimalStyle_members, DecimalStyle_type_doc);
+    if (!RoundingClass || !DecimalFlagsClass || !DecimalComparisonClass || !DecimalClassClass
+        || !DecimalStyleClass) return NULL;
 
     Py_DECREF(enum_mod);
     Py_DECREF(IntEnum);
@@ -2155,29 +2687,36 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     PyObject *collections_mod = PyImport_ImportModule("collections");
     if (!collections_mod) return NULL;
     PyObject *namedtuple_func = PyObject_GetAttrString(collections_mod, "namedtuple");
-    PyObject *fields_list = PyList_New(5);
-    PyList_SetItem(fields_list, 0, PyUnicode_FromString("period"));
-    PyList_SetItem(fields_list, 1, PyUnicode_FromString("payment"));
-    PyList_SetItem(fields_list, 2, PyUnicode_FromString("interest"));
-    PyList_SetItem(fields_list, 3, PyUnicode_FromString("principal_paid"));
-    PyList_SetItem(fields_list, 4, PyUnicode_FromString("balance"));
+    PyObject *fields_list = PyList_New(0);
+    for (const FieldDoc *fd = AmortizationRow_fields; fd->name != NULL; fd++) {
+        PyObject *s = PyUnicode_FromString(fd->name);
+        PyList_Append(fields_list, s);
+        Py_DECREF(s);
+    }
     PyObject *nt_args = PyTuple_Pack(2, PyUnicode_FromString("AmortizationRow"), fields_list);
     AmortizationRowClass = PyObject_CallObject(namedtuple_func, nt_args);
     Py_DECREF(collections_mod);
     Py_DECREF(namedtuple_func);
     Py_DECREF(fields_list);
     Py_DECREF(nt_args);
+    if (!AmortizationRowClass) return NULL;
+    if (set_doc(AmortizationRowClass, AmortizationRow_type_doc) < 0) return NULL;
+    for (const FieldDoc *fd = AmortizationRow_fields; fd->name != NULL; fd++) {
+        PyObject *field = PyObject_GetAttrString(AmortizationRowClass, fd->name);
+        if (!field || set_doc(field, fd->doc) < 0) { Py_XDECREF(field); return NULL; }
+        Py_DECREF(field);
+    }
     PyModule_AddObject(m, "AmortizationRow", AmortizationRowClass);
 
     /* Exceptions */
-    DecimalException = PyErr_NewException("decimal128.DecimalException", PyExc_ArithmeticError, NULL);
-    InvalidOperation = PyErr_NewException("decimal128.InvalidOperation", DecimalException, NULL);
+    DecimalException = PyErr_NewExceptionWithDoc("decimal128.DecimalException", DecimalException_type_doc, PyExc_ArithmeticError, NULL);
+    InvalidOperation = PyErr_NewExceptionWithDoc("decimal128.InvalidOperation", InvalidOperation_type_doc, DecimalException, NULL);
     PyObject *dbz_bases = PyTuple_Pack(2, DecimalException, PyExc_ZeroDivisionError);
-    DivisionByZero = PyErr_NewException("decimal128.DivisionByZero", dbz_bases, NULL);
+    DivisionByZero = PyErr_NewExceptionWithDoc("decimal128.DivisionByZero", DivisionByZero_type_doc, dbz_bases, NULL);
     Py_DECREF(dbz_bases);
-    Overflow = PyErr_NewException("decimal128.Overflow", DecimalException, NULL);
-    Underflow = PyErr_NewException("decimal128.Underflow", DecimalException, NULL);
-    Inexact = PyErr_NewException("decimal128.Inexact", DecimalException, NULL);
+    Overflow = PyErr_NewExceptionWithDoc("decimal128.Overflow", Overflow_type_doc, DecimalException, NULL);
+    Underflow = PyErr_NewExceptionWithDoc("decimal128.Underflow", Underflow_type_doc, DecimalException, NULL);
+    Inexact = PyErr_NewExceptionWithDoc("decimal128.Inexact", Inexact_type_doc, DecimalException, NULL);
 
     PyModule_AddObject(m, "DecimalException", DecimalException);
     PyModule_AddObject(m, "InvalidOperation", InvalidOperation);
@@ -2197,6 +2736,9 @@ PyMODINIT_FUNC PyInit__decimal128(void) {
     PyObject *init_func = PyCFunction_New(&Finance_init_def, NULL);
     PyDict_SetItemString(finance_dict, "__init__", init_func);
     Py_DECREF(init_func);
+    PyObject *finance_doc = PyUnicode_FromString(Finance_type_doc);
+    PyDict_SetItemString(finance_dict, "__doc__", finance_doc);
+    Py_DECREF(finance_doc);
 
     PyObject *finance_type_args = PyTuple_Pack(3, PyUnicode_FromString("Finance"), PyTuple_New(0), finance_dict);
     PyObject *FinanceClass = PyObject_CallObject((PyObject *)&PyType_Type, finance_type_args);
