@@ -10,6 +10,11 @@ from dataclasses import dataclass, field
 DECTEST = "dectest"
 FPTEST = "fptest"
 INTEL = "intel"
+# The Cairo University decimal128 vectors: fptest syntax with `h>` (ties-to-away)
+# and the `*+`/`*-`/`V` operators, cohort-exact, no trap column and no `#`
+# result; reconciled strictly (bitwise value, every flag including `u`).
+# CairoVectorsWorkOrder.md C-3, C-6, D-2.
+CAIRO = "cairo"
 
 
 @dataclass
@@ -21,7 +26,7 @@ class Case:
     result: str                # raw result string
     expected_flags: str        # canonical xuozi letter string
     rounding: object           # a Rounding enum member
-    traps: str = ""            # fptest trap column (xuozi); empty elsewhere
+    traps: str = ""            # fptest/cairo trap column (xuozi); empty elsewhere (a cairo case carrying one fails)
     token: str = ""            # corpus operator token (dectest lower-cased; native: the canonical op name)
 
 

@@ -10,7 +10,7 @@ from decimal128 import (
 )
 
 from . import dectest, fptest, intel, native
-from .case import DECTEST, FPTEST, INTEL
+from .case import CAIRO, DECTEST, FPTEST, INTEL
 from . import shared
 
 FAILURE_CAP = 30
@@ -337,6 +337,15 @@ def _plan(case, ctx):
         if a is None or b is None or c is None:
             return ("skip", "operand-form")
         return ("decrnd", ctx.fma(a, b, c), rnd.fma(a, b, c), True)
+    if op == "fms":
+        # Cairo `*-` (a*b - c), test-only: composed from the public fma with -c,
+        # except that a NaN c propagates unchanged (CairoVectorsWorkOrder.md C-4,
+        # D-1 (a)). Cross-checked through `_rnd` as the fma arm is.
+        a, b, c = dec0(0), dec0(1), dec0(2)
+        if a is None or b is None or c is None:
+            return ("skip", "operand-form")
+        nc = c if c.is_nan else -c
+        return ("decrnd", ctx.fma(a, b, nc), rnd.fma(a, b, nc), True)
     if op == "sqrt":
         return un_rnd(ctx.square_root, rnd.square_root)
     if op == "square":
@@ -623,6 +632,9 @@ def _compare_dec(case, actual, style, ctx, check_flags, out):
     if case.source == FPTEST:
         _compare_fptest(case, actual, ctx, check_flags, out)
         return
+    if case.source == CAIRO:
+        _compare_cairo(case, actual, ctx, out)
+        return
     expected = _strip_quotes(case.result)
     CE = DecimalStyle.COEFFICIENT_EXPONENT
     if expected.startswith("#") or expected.startswith("["):
@@ -674,6 +686,20 @@ def _trap_unwrap(case, actual, want, overflowed):
     else:
         return None
     return DecimalContext(rounding=case.rounding, traps=_NO_TRAPS).scaleb(want, delta)
+
+
+def _compare_cairo(case, actual, ctx, out):
+    """Cairo results are cohort-exact: compare the BID128 pattern and every flag
+    including `u` (CairoVectorsWorkOrder.md C-6, D-2 (a)). Cairo has no trap
+    column and no `#` result; a case that shows either is a failure (C-3)."""
+    CE = DecimalStyle.COEFFICIENT_EXPONENT
+    if case.traps or case.result == "#":
+        _finish(case, False, True, ctx,
+                "%s [cairo: unexpected trap column or '#' result]" % actual.to_string(CE), out)
+        return
+    want = _decode(case.result, None)
+    value_ok = want is not None and actual.to_bid128() == want.to_bid128()
+    _finish(case, value_ok, True, ctx, actual.to_string(CE), out)
 
 
 def _compare_fptest(case, actual, ctx, check_flags, out):
@@ -811,6 +837,14 @@ def _evaluate(case, out):
 def run_file(source, name):
     """The wrapper runner over one corpus file: the cases the shared data selects
     (minus this runner's runner.exclude tokens), evaluated."""
+    if source == CAIRO:
+        # Cairo files are large: parse and evaluate one line at a time.
+        out = Outcome()
+        with open(os.path.join(shared.ROOT, source, name), encoding="utf-8", errors="replace") as f:
+            for case in fptest.iter_cairo(f):
+                if not shared.excludes(source, case.token):
+                    _evaluate(case, out)
+        return out
     with open(os.path.join(shared.ROOT, source, name), encoding="utf-8", errors="replace") as f:
         text = f.read()
     if source == "native":

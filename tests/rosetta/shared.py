@@ -30,7 +30,7 @@ import os
 
 PORT = "python"
 RUNNER = "wrapper"
-MAPPED_SOURCES = ("dectest", "fptest", "intel")
+MAPPED_SOURCES = ("dectest", "fptest", "intel", "cairo")
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                     "resources", "rosetta")
@@ -52,6 +52,9 @@ CANONICAL = {
     "d128_exp_ctx": "exp",
     "d128_expm1_ctx": "expm1",
     "d128_fma_ctx": "fma",
+    "d128_fms_ctx": "fms",
+    # Cairo `*-`, the fused a*b - c. Test-only: not a core or wrapper entry point;
+    # the arm composes it from fma (CairoVectorsWorkOrder.md C-4, D-1).
     "d128_fromInt64": "from_int64",
     "d128_fromUInt64": "from_uint64",
     "d128_ieeeClass": "ieeeclass",

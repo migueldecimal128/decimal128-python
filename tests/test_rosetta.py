@@ -28,6 +28,10 @@ def _assert_clean(report):
 @pytest.mark.parametrize("source", shared.MAPPED_SOURCES)
 def test_rosetta_wrapper_source(source):
     _require_corpora()
+    if source == "cairo" and os.environ.get("ROSETTA_CAIRO") != "1":
+        # The Cairo vectors (8.9M cases) are opt-in (CairoVectorsWorkOrder.md
+        # D-3): reported skipped, never passed. CI runs them in their own job.
+        pytest.skip("the Cairo vectors run only with ROSETTA_CAIRO=1")
     report = shared.Report(source)
     for name in shared.files(source):
         report.file(name, wrapper.run_file(source, name))
