@@ -58,8 +58,7 @@ def test_fma_bare():
 def test_rounding_math_matches_context():
     from decimal128 import Rounding
     two, three, ten, half = D("2"), D("3"), D("10"), D("0.5")
-    for r in (Rounding.TIES_TO_EVEN, Rounding.TIES_TO_AWAY, Rounding.TOWARD_ZERO,
-              Rounding.TOWARD_POSITIVE, Rounding.TOWARD_NEGATIVE):
+    for r in Rounding:  # the five IEEE 754 directions and the two GDAS modes
         ctx = DecimalContext(rounding=r)
         assert r.square_root(two).to_bid128() == ctx.square_root(two).to_bid128()
         assert r.square(three).to_bid128() == ctx.square(three).to_bid128()
@@ -74,6 +73,23 @@ def test_rounding_math_matches_context():
     # directed rounding of an inexact result actually diverges (teeth).
     assert (Rounding.TOWARD_POSITIVE.ln(D("10")).to_bid128()
             != Rounding.TOWARD_NEGATIVE.ln(D("10")).to_bid128())
+
+
+def test_gdas_rounding_modes():
+    from decimal128 import Rounding
+    # round-up (AWAY_FROM_ZERO): any discarded nonzero digit moves away from zero.
+    assert Rounding.AWAY_FROM_ZERO.round_to_integral(D("12.1")) == D("13")
+    assert Rounding.AWAY_FROM_ZERO.round_to_integral(D("-12.1")) == D("-13")
+    # round-05up: away from zero only when the kept last digit is 0 or 5.
+    assert Rounding.ROUND_05_UP.round_to_integral(D("15.3")) == D("16")
+    assert Rounding.ROUND_05_UP.round_to_integral(D("-10.3")) == D("-11")
+    assert Rounding.ROUND_05_UP.round_to_integral(D("12.9")) == D("12")
+    assert Rounding.ROUND_05_UP.round_to_integral(D("0.3")) == D("1")
+    # exact results are untouched
+    assert Rounding.ROUND_05_UP.round_to_integral(D("15")) == D("15")
+    # through a context: 1/3 ends in 3, so it truncates
+    ctx = DecimalContext(rounding=Rounding.ROUND_05_UP, traps=NT)
+    assert ctx.divide(D("1"), D("3")) == D("0.3333333333333333333333333333333333")
 
 
 def test_context_square():

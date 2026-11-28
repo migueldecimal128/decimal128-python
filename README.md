@@ -51,6 +51,11 @@ functions (`exp`/`ln`/`pow`/`rootn`/…), BID/DPD interchange, and a `Finance`
 namespace. The rounding/context forms of arithmetic are receiver methods on
 `Rounding` / `DecimalContext` (§11 modifier-as-receiver).
 
+`Rounding` has the five IEEE 754 directions (`TIES_TO_EVEN`, `TIES_TO_AWAY`,
+`TOWARD_ZERO`, `TOWARD_POSITIVE`, `TOWARD_NEGATIVE`) plus two modes from the
+General Decimal Arithmetic Specification: `AWAY_FROM_ZERO` (the standard
+library's `ROUND_UP`) and `ROUND_05_UP` (`ROUND_05UP`).
+
 ## Differences from the standard library `decimal`
 
 - **`%` never raises DivisionImpossible.** `%` is `remainder_trunc` (the
