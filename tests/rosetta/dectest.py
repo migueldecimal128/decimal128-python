@@ -16,7 +16,9 @@ _ROUNDING = {
     "ceiling": Rounding.TOWARD_POSITIVE,
     "floor": Rounding.TOWARD_NEGATIVE,
     "down": Rounding.TOWARD_ZERO,
-    # up / 05up / half_down (and unknown): unsupported -> drop the block
+    "up": Rounding.AWAY_FROM_ZERO,
+    "05up": Rounding.ROUND_05_UP,
+    # half_down (and unknown): unsupported -> drop the block
 }
 
 _CONDITION_LETTER = {

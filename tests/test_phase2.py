@@ -26,6 +26,8 @@ def test_rounding_codes():
     assert Rounding.TOWARD_ZERO == 2
     assert Rounding.TOWARD_POSITIVE == 3
     assert Rounding.TOWARD_NEGATIVE == 4
+    assert Rounding.AWAY_FROM_ZERO == 5
+    assert Rounding.ROUND_05_UP == 6
 
 
 def test_flag_codes():

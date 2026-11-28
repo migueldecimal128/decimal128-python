@@ -798,7 +798,8 @@ static int64_t _toint_dispatch(int rnd, D128 x) {
     else if (rnd == 2) return d128_toInt64TowardZero_ctxnull(x, NULL);
     else if (rnd == 3) return d128_toInt64TowardPositive_ctxnull(x, NULL);
     else if (rnd == 4) return d128_toInt64TowardNegative_ctxnull(x, NULL);
-    else return d128_toInt64TiesToEven_ctxnull(x, NULL);
+    else if (rnd == 0) return d128_toInt64TiesToEven_ctxnull(x, NULL);
+    else return d128_toInt64_rnd_ctxnull(x, (Round)rnd, NULL);
 }
 
 static int64_t _toint_dispatch_ctx(int rnd, D128 x, Context *c) {
@@ -806,7 +807,8 @@ static int64_t _toint_dispatch_ctx(int rnd, D128 x, Context *c) {
     else if (rnd == 2) return d128_toInt64TowardZero_ctxnull(x, c);
     else if (rnd == 3) return d128_toInt64TowardPositive_ctxnull(x, c);
     else if (rnd == 4) return d128_toInt64TowardNegative_ctxnull(x, c);
-    else return d128_toInt64TiesToEven_ctxnull(x, c);
+    else if (rnd == 0) return d128_toInt64TiesToEven_ctxnull(x, c);
+    else return d128_toInt64_rnd_ctxnull(x, (Round)rnd, c);
 }
 
 static int64_t _toint_signal_dispatch(int rnd, D128 x, Context *c) {
@@ -814,7 +816,8 @@ static int64_t _toint_signal_dispatch(int rnd, D128 x, Context *c) {
     else if (rnd == 2) return d128_toInt64TowardZeroSignalInexact_ctxnull(x, c);
     else if (rnd == 3) return d128_toInt64TowardPositiveSignalInexact_ctxnull(x, c);
     else if (rnd == 4) return d128_toInt64TowardNegativeSignalInexact_ctxnull(x, c);
-    else return d128_toInt64TiesToEvenSignalInexact_ctxnull(x, c);
+    else if (rnd == 0) return d128_toInt64TiesToEvenSignalInexact_ctxnull(x, c);
+    else return d128_toInt64SignalInexact_rnd_ctxnull(x, (Round)rnd, c);
 }
 
 /* Directed unsigned conversion helpers (mirror of the signed _toint_* family) */
@@ -823,7 +826,8 @@ static uint64_t _touint_dispatch(int rnd, D128 x) {
     else if (rnd == 2) return d128_toUInt64TowardZero_ctxnull(x, NULL);
     else if (rnd == 3) return d128_toUInt64TowardPositive_ctxnull(x, NULL);
     else if (rnd == 4) return d128_toUInt64TowardNegative_ctxnull(x, NULL);
-    else return d128_toUInt64TiesToEven_ctxnull(x, NULL);
+    else if (rnd == 0) return d128_toUInt64TiesToEven_ctxnull(x, NULL);
+    else return d128_toUInt64_rnd_ctxnull(x, (Round)rnd, NULL);
 }
 
 static uint64_t _touint_dispatch_ctx(int rnd, D128 x, Context *c) {
@@ -831,7 +835,8 @@ static uint64_t _touint_dispatch_ctx(int rnd, D128 x, Context *c) {
     else if (rnd == 2) return d128_toUInt64TowardZero_ctxnull(x, c);
     else if (rnd == 3) return d128_toUInt64TowardPositive_ctxnull(x, c);
     else if (rnd == 4) return d128_toUInt64TowardNegative_ctxnull(x, c);
-    else return d128_toUInt64TiesToEven_ctxnull(x, c);
+    else if (rnd == 0) return d128_toUInt64TiesToEven_ctxnull(x, c);
+    else return d128_toUInt64_rnd_ctxnull(x, (Round)rnd, c);
 }
 
 static uint64_t _touint_signal_dispatch(int rnd, D128 x, Context *c) {
@@ -839,7 +844,8 @@ static uint64_t _touint_signal_dispatch(int rnd, D128 x, Context *c) {
     else if (rnd == 2) return d128_toUInt64TowardZeroSignalInexact_ctxnull(x, c);
     else if (rnd == 3) return d128_toUInt64TowardPositiveSignalInexact_ctxnull(x, c);
     else if (rnd == 4) return d128_toUInt64TowardNegativeSignalInexact_ctxnull(x, c);
-    else return d128_toUInt64TiesToEvenSignalInexact_ctxnull(x, c);
+    else if (rnd == 0) return d128_toUInt64TiesToEvenSignalInexact_ctxnull(x, c);
+    else return d128_toUInt64SignalInexact_rnd_ctxnull(x, (Round)rnd, c);
 }
 
 /* Directed arithmetic helpers called by Rounding enum methods */
@@ -1025,7 +1031,9 @@ PyDoc_STRVAR(InvalidOperation_type_doc,
 PyDoc_STRVAR(Overflow_type_doc,
     "Raised when an operation through a `DecimalContext` signals a trapped `OVERFLOW`.");
 PyDoc_STRVAR(Rounding_type_doc,
-    "A rounding direction for inexact results, per IEEE 754-2019. The wrapper face of the core's "
+    "A rounding direction for inexact results: the five IEEE 754-2019 directions plus two from the "
+    "General Decimal Arithmetic Specification (GDAS), round-up (`AWAY_FROM_ZERO`) and round-05up "
+    "(`ROUND_05_UP`). The wrapper face of the core's "
     "`Round` codes (CrossPlatformArchitecture.md Section 6.4); the raw values mirror the core "
     "ordering exactly.");
 PyDoc_STRVAR(Underflow_type_doc,
@@ -1442,6 +1450,12 @@ static const EnumMember Rounding_members[] = {
         "Round toward positive infinity (ceiling)."},
     {"TOWARD_NEGATIVE", 4,
         "Round toward negative infinity (floor)."},
+    {"AWAY_FROM_ZERO", 5,
+        "Round away from zero whenever any discarded digit is nonzero (GDAS round-up)."},
+    {"ROUND_05_UP", 6,
+        "Round away from zero only when the kept last digit is 0 or 5, otherwise truncate (GDAS "
+        "round-05up). Rounding at a longer precision this way and then rounding again to a shorter "
+        "one gives the same result as rounding once, without double rounding."},
     {NULL, 0, NULL}
 };
 

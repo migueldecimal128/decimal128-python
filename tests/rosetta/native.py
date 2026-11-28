@@ -75,6 +75,8 @@ _OPERATION = {
     "d128_from_bid64": "from_bid64",
     "d128_from_dpd64": "from_dpd64",
     "d128_parse": "parse",
+    "d128_parse_ctx": "parse_ctx",
+    "d128_toInt64SignalInexact_ctx": "to_int64_xmode",
 }
 
 _ROUNDING = {
@@ -83,6 +85,8 @@ _ROUNDING = {
     "TOWARD_ZERO": Rounding.TOWARD_ZERO,
     "TOWARD_POSITIVE": Rounding.TOWARD_POSITIVE,
     "TOWARD_NEGATIVE": Rounding.TOWARD_NEGATIVE,
+    "AWAY_FROM_ZERO": Rounding.AWAY_FROM_ZERO,
+    "05_UP": Rounding.ROUND_05_UP,
 }
 
 
