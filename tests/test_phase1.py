@@ -125,12 +125,3 @@ def test_abs_clears_sign_bit():
     assert str(abs(D("-0"))) == "0"    # bit-level abs of -0 -> +0
     assert abs(D("-1.5")) == D("1.5")
     assert abs(D("1.5")) == D("1.5")
-
-
-# --- hashing deferred -> unhashable (Section 4.2) -------------------------
-
-def test_unhashable():
-    with pytest.raises(TypeError):
-        hash(D("1"))
-    with pytest.raises(TypeError):
-        {D("1")}

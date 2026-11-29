@@ -404,6 +404,21 @@ static PyObject *Decimal128_richcmp(PyObject *v, PyObject *w, int op) {
     return PyBool_FromLong(res);
 }
 
+/* Hash consistent with IEEE == (WrapperLayer.md Section 4.2): computed over the
+ * canonical hash key, so cohort members (1.0, 1.00, 100E-2) and both zeros hash
+ * alike, and every NaN hashes alike. It is d128_hash64, a fixed function of the
+ * value (unlike float, whose NaN hash is per-object); == stays IEEE, so a NaN
+ * is found in a dict or set only by identity, as a float NaN is. -1 is CPython's
+ * error code, so it maps to -2. */
+static Py_hash_t Decimal128_hash(PyObject *self) {
+    uint64_t h = d128_hash64(((Decimal128Object *)self)->_v);
+    if (sizeof(Py_hash_t) < sizeof(uint64_t)) {
+        h ^= h >> 32;
+    }
+    Py_hash_t r = (Py_hash_t)h;
+    return (r == -1) ? -2 : r;
+}
+
 /* Macros for standard operations */
 #define UNARY_OP_TTE(name, c_func) static PyObject *Decimal128_##name(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {     return _wrap(c_func(self->_v)); }
 
@@ -2599,6 +2614,7 @@ static PyType_Slot Decimal128_slots[] = {
     {Py_tp_methods, Decimal128_methods},
     {Py_tp_getset, Decimal128_getset},
     {Py_tp_richcompare, Decimal128_richcmp},
+    {Py_tp_hash, Decimal128_hash},
     {Py_nb_add, Decimal128_add},
     {Py_nb_subtract, Decimal128_sub},
     {Py_nb_multiply, Decimal128_mul},
