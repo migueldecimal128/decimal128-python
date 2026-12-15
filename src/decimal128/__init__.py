@@ -115,100 +115,65 @@ def _Rounding_fma(self, a, b, c):
     return _fma_rnd(a, b, c, self.value)
 
 def _Rounding_exp(self, a):
-    """`e^x`, rounded in this direction. Correctly rounded, except that for arguments very
-    close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off,
-    almost always in a directed rounding mode (CrossPlatformArchitecture.md,
-    "Transcendental accuracy")."""
+    """`e^x`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _exp_rnd
     return _exp_rnd(a, self.value)
 
 def _Rounding_exp10(self, a):
-    """`10^x`, rounded in this direction. Correctly rounded, except that for arguments very
-    close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off,
-    almost always in a directed rounding mode (CrossPlatformArchitecture.md,
-    "Transcendental accuracy")."""
+    """`10^x`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _exp10_rnd
     return _exp10_rnd(a, self.value)
 
 def _Rounding_ln(self, a):
-    """`ln x`, rounded in this direction. Correctly rounded, except that for arguments very
-    close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off,
-    almost always in a directed rounding mode (CrossPlatformArchitecture.md,
-    "Transcendental accuracy")."""
+    """`ln x`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _ln_rnd
     return _ln_rnd(a, self.value)
 
 def _Rounding_log10(self, a):
-    """`log10 x`, rounded in this direction. Correctly rounded, except that for arguments
-    very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp
-    off, almost always in a directed rounding mode (CrossPlatformArchitecture.md,
-    "Transcendental accuracy")."""
+    """`log10 x`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _log10_rnd
     return _log10_rnd(a, self.value)
 
 def _Rounding_lnp1(self, a):
-    """`ln(1 + x)`, rounded in this direction. Correctly rounded, except that a result very
-    close to a rounding boundary can be 1 ulp off in a directed rounding mode
-    (CrossPlatformArchitecture.md, "Transcendental accuracy";
-    LogP1ExpM1WorkOrder.md)."""
+    """`ln(1 + x)`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _lnp1_rnd
     return _lnp1_rnd(a, self.value)
 
 def _Rounding_log2p1(self, a):
-    """`log2(1 + x)`, rounded in this direction. Correctly rounded, except that a result
-    very close to a rounding boundary can be 1 ulp off in a directed rounding mode
-    (CrossPlatformArchitecture.md, "Transcendental accuracy";
-    LogP1ExpM1WorkOrder.md)."""
+    """`log2(1 + x)`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _log2p1_rnd
     return _log2p1_rnd(a, self.value)
 
 def _Rounding_log10p1(self, a):
-    """`log10(1 + x)`, rounded in this direction. Correctly rounded, except that a result
-    very close to a rounding boundary can be 1 ulp off in a directed rounding mode
-    (CrossPlatformArchitecture.md, "Transcendental accuracy";
-    LogP1ExpM1WorkOrder.md)."""
+    """`log10(1 + x)`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _log10p1_rnd
     return _log10p1_rnd(a, self.value)
 
 def _Rounding_expm1(self, a):
-    """`e^x - 1`, rounded in this direction. Correctly rounded, except that a result very
-    close to a rounding boundary can be 1 ulp off in a directed rounding mode
-    (CrossPlatformArchitecture.md, "Transcendental accuracy";
-    LogP1ExpM1WorkOrder.md)."""
+    """`e^x - 1`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _expm1_rnd
     return _expm1_rnd(a, self.value)
 
 def _Rounding_exp10m1(self, a):
-    """`10^x - 1`, rounded in this direction. Correctly rounded, except that a result very
-    close to a rounding boundary can be 1 ulp off in a directed rounding mode
-    (CrossPlatformArchitecture.md, "Transcendental accuracy";
-    LogP1ExpM1WorkOrder.md)."""
+    """`10^x - 1`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _exp10m1_rnd
     return _exp10m1_rnd(a, self.value)
 
 def _Rounding_pow(self, a, b):
-    """`x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this
-    direction. Correctly rounded, except that for arguments very close to 1 (for
-    `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always
-    in a directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
-    accuracy")."""
+    """`x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this direction.
+    Correctly rounded."""
     from ._decimal128 import _pow_rnd
     return _pow_rnd(a, b, self.value)
 
 def _Rounding_pown(self, a, n):
-    """`x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction.
-    Correctly rounded, except that for arguments very close to 1 (for `exp` and
-    `exp10`, very close to 0) the result can be 1 ulp off, almost always in a
-    directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
-    accuracy")."""
+    """`x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
+    rounded."""
     from ._decimal128 import _pown_rnd
     return _pown_rnd(a, n, self.value)
 
 def _Rounding_rootn(self, a, n):
     """The `n`th root of `x` (IEEE 754 `rootn`), rounded in this direction. Correctly
-    rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very
-    close to 0) the result can be 1 ulp off, almost always in a directed rounding
-    mode (CrossPlatformArchitecture.md, "Transcendental accuracy")."""
+    rounded."""
     from ._decimal128 import _rootn_rnd
     return _rootn_rnd(a, n, self.value)
 

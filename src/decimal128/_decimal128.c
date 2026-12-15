@@ -1077,25 +1077,15 @@ PyDoc_STRVAR(Decimal128_copy_sign_doc,
 PyDoc_STRVAR(Decimal128_decimal_class_doc,
     "The IEEE 754 class of this value.");
 PyDoc_STRVAR(Decimal128_exp_doc,
-    "e raised to this value (`e^x`), rounded ties-to-even. Correctly rounded, except that for "
-    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
-    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
-    "accuracy\").");
+    "e raised to this value (`e^x`), rounded ties-to-even. Correctly rounded.");
 PyDoc_STRVAR(Decimal128_exp10_doc,
-    "10 raised to this value (`10^x`), rounded ties-to-even. Correctly rounded, except that for "
-    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
-    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
-    "accuracy\").");
+    "10 raised to this value (`10^x`), rounded ties-to-even. Correctly rounded.");
 PyDoc_STRVAR(Decimal128_exp10m1_doc,
     "10 raised to this value, minus one (`10^x - 1`), rounded ties-to-even (IEEE 754 `exp10m1`). "
-    "Correctly rounded, except that a result very close to a rounding boundary can be 1 ulp off in a "
-    "directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
-    "LogP1ExpM1WorkOrder.md).");
+    "Correctly rounded.");
 PyDoc_STRVAR(Decimal128_expm1_doc,
-    "`e` raised to this value, minus one (`e^x - 1`), accurate for x near 0 where computing `exp(x) - "
-    "1` would cancel, rounded ties-to-even (IEEE 754 `expm1`). Correctly rounded, except that a "
-    "result very close to a rounding boundary can be 1 ulp off in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+    "`e` raised to this value, minus one (`e^x - 1`), accurate for x near 0 where computing `exp(x) "
+    "- 1` would cancel, rounded ties-to-even (IEEE 754 `expm1`). Correctly rounded.");
 PyDoc_STRVAR(Decimal128_fits_int64_doc,
     "`True` if this value is finite and lies in `Int64.min...Int64.max` -- the rounding-independent "
     "guarantee that an `Int64` conversion under any direction cannot overflow. This is a *range* test "
@@ -1143,31 +1133,19 @@ PyDoc_STRVAR(Decimal128_is_totally_ordered_by_magnitude_below_or_equal_to_doc,
 PyDoc_STRVAR(Decimal128_is_zero_doc,
     "`True` if this value is positive or negative zero.");
 PyDoc_STRVAR(Decimal128_ln_doc,
-    "The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded, except that for "
-    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
-    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
-    "accuracy\").");
+    "The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded.");
 PyDoc_STRVAR(Decimal128_lnp1_doc,
     "The natural logarithm of one plus this value (`ln(1 + x)`), accurate for x near 0 where "
     "computing `ln` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`). Correctly "
-    "rounded, except that a result very close to a rounding boundary can be 1 ulp off in a directed "
-    "rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
-    "LogP1ExpM1WorkOrder.md).");
+    "rounded.");
 PyDoc_STRVAR(Decimal128_log10_doc,
-    "The base-10 logarithm (`log10 x`), rounded ties-to-even. Correctly rounded, except that for "
-    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
-    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
-    "accuracy\").");
+    "The base-10 logarithm (`log10 x`), rounded ties-to-even. Correctly rounded.");
 PyDoc_STRVAR(Decimal128_log10p1_doc,
     "The base-10 logarithm of one plus this value (`log10(1 + x)`), rounded ties-to-even (IEEE 754 "
-    "`log10p1`). Correctly rounded, except that a result very close to a rounding boundary can be 1 "
-    "ulp off in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
-    "LogP1ExpM1WorkOrder.md).");
+    "`log10p1`). Correctly rounded.");
 PyDoc_STRVAR(Decimal128_log2p1_doc,
     "The base-2 logarithm of one plus this value (`log2(1 + x)`), rounded ties-to-even (IEEE 754 "
-    "`log2p1`). Correctly rounded, except that a result very close to a rounding boundary can be 1 "
-    "ulp off in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\"; "
-    "LogP1ExpM1WorkOrder.md).");
+    "`log2p1`). Correctly rounded.");
 PyDoc_STRVAR(Decimal128_logb_doc,
     "The adjusted (scientific) exponent of this value as a `Decimal128` (IEEE 754 `logb`): "
     "`floor(log10|self|)` for finite nonzero values, `-inf` for zero, `+inf` for infinity, NaN for "
@@ -1203,14 +1181,10 @@ PyDoc_STRVAR(Decimal128_parse_or_nan_doc,
 PyDoc_STRVAR(Decimal128_pow_doc,
     "This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even (IEEE "
     "754 `pow`). A negative base with a non-integer exponent yields NaN (`INVALID_OPERATION`). "
-    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close "
-    "to 0) the result can be 1 ulp off, almost always in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+    "Correctly rounded.");
 PyDoc_STRVAR(Decimal128_pown_doc,
     "This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754 `pown`). "
-    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close "
-    "to 0) the result can be 1 ulp off, almost always in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+    "Correctly rounded.");
 PyDoc_STRVAR(Decimal128_quantize_doc,
     "This value re-expressed to have the same quantum (exponent) as `other`, rounding the coefficient "
     "as needed (IEEE `quantize`).");
@@ -1226,9 +1200,7 @@ PyDoc_STRVAR(Decimal128_remainder_trunc_doc,
 PyDoc_STRVAR(Decimal128_rootn_doc,
     "The `n`th root of this value (`self^(1/n)`), rounded ties-to-even (IEEE 754 `rootn`). An "
     "even-degree root of a negative value yields NaN (`INVALID_OPERATION`); `n` must be non-zero. "
-    "Correctly rounded, except that for arguments very close to 1 (for `exp` and `exp10`, very close "
-    "to 0) the result can be 1 ulp off, almost always in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+    "Correctly rounded.");
 PyDoc_STRVAR(Decimal128_round_to_integral_doc,
     "This value rounded to an integral (no fractional digits), ties-to-even, quiet -- raises no "
     "flags. For a different direction use a `Rounding` value's `round_to_integral`; for flag tracking "
@@ -1299,21 +1271,13 @@ PyDoc_STRVAR(DecimalContext_copy_doc,
 PyDoc_STRVAR(DecimalContext_divide_doc,
     "`a / b`, rounded and flag-tracked through this context.");
 PyDoc_STRVAR(DecimalContext_exp_doc,
-    "`e^x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
-    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
-    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+    "`e^x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_exp10_doc,
-    "`10^x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
-    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
-    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+    "`10^x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_exp10m1_doc,
-    "`10^x - 1`, flag-tracked through this context. Correctly rounded, except that a result very "
-    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+    "`10^x - 1`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_expm1_doc,
-    "`e^x - 1`, flag-tracked through this context. Correctly rounded, except that a result very close "
-    "to a rounding boundary can be 1 ulp off in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+    "`e^x - 1`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_flags_doc,
     "The exception flags raised so far through this context, as a settable `DecimalFlags` (reading it "
     "is `raised_flags`; assigning it replaces the accumulated flags).");
@@ -1323,25 +1287,16 @@ PyDoc_STRVAR(DecimalContext_fma_doc,
 PyDoc_STRVAR(DecimalContext_integer_divide_doc,
     "The integer part of `a / b`, truncated toward zero (IEEE 754 `divideInteger`), flag-tracked.");
 PyDoc_STRVAR(DecimalContext_ln_doc,
-    "`ln x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
-    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
-    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+    "`ln x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_lnp1_doc,
-    "`ln(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result very "
-    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+    "`ln(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_log10_doc,
-    "`log10 x`, flag-tracked through this context. Correctly rounded, except that for arguments very "
-    "close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, almost always "
-    "in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental accuracy\").");
+    "`log10 x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_log10p1_doc,
-    "`log10(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result very "
-    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+    "`log10(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding "
+    "direction.");
 PyDoc_STRVAR(DecimalContext_log2p1_doc,
-    "`log2(1 + x)`, flag-tracked through this context. Correctly rounded, except that a result very "
-    "close to a rounding boundary can be 1 ulp off in a directed rounding mode "
-    "(CrossPlatformArchitecture.md, \"Transcendental accuracy\"; LogP1ExpM1WorkOrder.md).");
+    "`log2(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_logb_doc,
     "The adjusted (scientific) exponent of `x` as a `Decimal128` (IEEE 754 `logb`), flag-tracked "
     "(`DIVISION_BY_ZERO` for a zero operand, `INVALID_OPERATION` for a signaling NaN).");
@@ -1372,15 +1327,11 @@ PyDoc_STRVAR(DecimalContext_parse_or_nan_doc,
     "a failure rather than a NaN. Use `parse_or_nan` when you want IEEE conversion semantics and flag "
     "visibility.");
 PyDoc_STRVAR(DecimalContext_pow_doc,
-    "`x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly rounded, "
-    "except that for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result "
-    "can be 1 ulp off, almost always in a directed rounding mode (CrossPlatformArchitecture.md, "
-    "\"Transcendental accuracy\").");
+    "`x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly rounded "
+    "in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_pown_doc,
-    "`x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded, except that "
-    "for arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp "
-    "off, almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
-    "accuracy\").");
+    "`x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded in every "
+    "rounding direction.");
 PyDoc_STRVAR(DecimalContext_quantize_doc,
     "`x` re-expressed to share `other`'s quantum (IEEE `quantize`), flag-tracked through this "
     "context.");
@@ -1395,10 +1346,8 @@ PyDoc_STRVAR(DecimalContext_remainder_trunc_doc,
     "The remainder of `a / b` with the quotient truncated toward zero, flag-tracked (e.g. "
     "`INVALID_OPERATION` for a zero divisor).");
 PyDoc_STRVAR(DecimalContext_rootn_doc,
-    "The `n`th root of `x` (IEEE 754 `rootn`), flag-tracked. Correctly rounded, except that for "
-    "arguments very close to 1 (for `exp` and `exp10`, very close to 0) the result can be 1 ulp off, "
-    "almost always in a directed rounding mode (CrossPlatformArchitecture.md, \"Transcendental "
-    "accuracy\").");
+    "The `n`th root of `x` (IEEE 754 `rootn`), flag-tracked. Correctly rounded in every rounding "
+    "direction.");
 PyDoc_STRVAR(DecimalContext_round_to_integral_doc,
     "`x` rounded to an integral by this context's direction, recording `INEXACT` into the context if "
     "rounding discarded a fraction.");
