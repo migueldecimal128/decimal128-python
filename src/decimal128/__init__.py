@@ -119,6 +119,11 @@ def _Rounding_exp(self, a):
     from ._decimal128 import _exp_rnd
     return _exp_rnd(a, self.value)
 
+def _Rounding_exp2(self, a):
+    """`2^x`, rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _exp2_rnd
+    return _exp2_rnd(a, self.value)
+
 def _Rounding_exp10(self, a):
     """`10^x`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _exp10_rnd
@@ -128,6 +133,11 @@ def _Rounding_log(self, a):
     """`log x` (the natural logarithm), rounded in this direction. Correctly rounded."""
     from ._decimal128 import _log_rnd
     return _log_rnd(a, self.value)
+
+def _Rounding_log2(self, a):
+    """`log2 x`, rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _log2_rnd
+    return _log2_rnd(a, self.value)
 
 def _Rounding_log10(self, a):
     """`log10 x`, rounded in this direction. Correctly rounded."""
@@ -154,16 +164,38 @@ def _Rounding_expm1(self, a):
     from ._decimal128 import _expm1_rnd
     return _expm1_rnd(a, self.value)
 
+def _Rounding_exp2m1(self, a):
+    """`2^x - 1`, rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _exp2m1_rnd
+    return _exp2m1_rnd(a, self.value)
+
 def _Rounding_exp10m1(self, a):
     """`10^x - 1`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _exp10m1_rnd
     return _exp10m1_rnd(a, self.value)
+
+def _Rounding_rSqrt(self, a):
+    """`1 / sqrt(x)` (IEEE 754 `rSqrt`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _rSqrt_rnd
+    return _rSqrt_rnd(a, self.value)
+
+def _Rounding_hypot(self, a, b):
+    """`sqrt(x^2 + y^2)` (IEEE 754 `hypot`), rounded in this direction. Correctly
+    rounded."""
+    from ._decimal128 import _hypot_rnd
+    return _hypot_rnd(a, b, self.value)
 
 def _Rounding_pow(self, a, b):
     """`x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), rounded in this direction.
     Correctly rounded."""
     from ._decimal128 import _pow_rnd
     return _pow_rnd(a, b, self.value)
+
+def _Rounding_powr(self, a, b):
+    """`x^exponent` defined as `exp(exponent * log(x))` (IEEE 754 `powr`), rounded in
+    this direction. Correctly rounded."""
+    from ._decimal128 import _powr_rnd
+    return _powr_rnd(a, b, self.value)
 
 def _Rounding_pown(self, a, n):
     """`x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
@@ -194,15 +226,21 @@ Rounding.square_root = _Rounding_square_root
 Rounding.square = _Rounding_square
 Rounding.fma = _Rounding_fma
 Rounding.exp = _Rounding_exp
+Rounding.exp2 = _Rounding_exp2
 Rounding.exp10 = _Rounding_exp10
 Rounding.log = _Rounding_log
+Rounding.log2 = _Rounding_log2
 Rounding.log10 = _Rounding_log10
 Rounding.logp1 = _Rounding_logp1
 Rounding.log2p1 = _Rounding_log2p1
 Rounding.log10p1 = _Rounding_log10p1
 Rounding.expm1 = _Rounding_expm1
+Rounding.exp2m1 = _Rounding_exp2m1
 Rounding.exp10m1 = _Rounding_exp10m1
+Rounding.rSqrt = _Rounding_rSqrt
+Rounding.hypot = _Rounding_hypot
 Rounding.pow = _Rounding_pow
+Rounding.powr = _Rounding_powr
 Rounding.pown = _Rounding_pown
 Rounding.rootn = _Rounding_rootn
 Rounding.compound = _Rounding_compound

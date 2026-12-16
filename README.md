@@ -47,8 +47,10 @@ Finance.compound_interest(Decimal128("1000"), Decimal128("0.1"), 2)   # 1210.00
 The surface mirrors `WrapperLayer.md`: bare `+ - * /`, comparisons, sign ops,
 classification, quantum, `quantize`/`round_to_integral`/`scaleb`/`logb`,
 min/max, `next_up`/`next_down`, integer conversion, the §9.2 elementary
-functions (`exp`/`log`/`pow`/`rootn`/…), BID/DPD interchange, and a `Finance`
-namespace. The rounding/context forms of arithmetic are receiver methods on
+functions under their IEEE 754-2019 Table 9.1 names (`exp`, `expm1`, `exp2`,
+`exp2m1`, `exp10`, `exp10m1`, `log`, `log2`, `log10`, `logp1`, `log2p1`,
+`log10p1`, `hypot`, `rSqrt`, `compound`, `rootn`, `pown`, `pow`, `powr`),
+BID/DPD interchange, and a `Finance` namespace. The rounding/context forms of arithmetic are receiver methods on
 `Rounding` / `DecimalContext` (§11 modifier-as-receiver).
 
 `Rounding` has the five IEEE 754 directions (`TIES_TO_EVEN`, `TIES_TO_AWAY`,

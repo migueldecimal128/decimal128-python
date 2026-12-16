@@ -352,10 +352,14 @@ def _plan(case, ctx):
         return un_rnd(ctx.square, rnd.square)
     if op == "exp":
         return un_rnd(ctx.exp, rnd.exp)
+    if op == "exp2":
+        return un_rnd(ctx.exp2, rnd.exp2)
     if op == "exp10":
         return un_rnd(ctx.exp10, rnd.exp10)
     if op == "log":
         return un_rnd(ctx.log, rnd.log)
+    if op == "log2":
+        return un_rnd(ctx.log2, rnd.log2)
     if op == "log10":
         return un_rnd(ctx.log10, rnd.log10)
     if op == "logp1":
@@ -366,10 +370,18 @@ def _plan(case, ctx):
         return un_rnd(ctx.log10p1, rnd.log10p1)
     if op == "expm1":
         return un_rnd(ctx.expm1, rnd.expm1)
+    if op == "exp2m1":
+        return un_rnd(ctx.exp2m1, rnd.exp2m1)
     if op == "exp10m1":
         return un_rnd(ctx.exp10m1, rnd.exp10m1)
+    if op == "rSqrt":
+        return un_rnd(ctx.rSqrt, rnd.rSqrt)
+    if op == "hypot":
+        return binop_rnd(ctx.hypot, rnd.hypot)
     if op == "pow":
         return binop_rnd(ctx.pow, rnd.pow)
+    if op == "powr":
+        return binop_rnd(ctx.powr, rnd.powr)
     if op == "pown":
         return int_rnd(ctx.pown, rnd.pown)
     if op == "rootn":

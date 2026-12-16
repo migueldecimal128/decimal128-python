@@ -36,6 +36,24 @@ def test_pow_and_pown():
     assert D("9").pow(D("0.5")) == D("3")
 
 
+def test_exp2_log2_exp2m1():
+    assert D("10").exp2() == D("1024")
+    assert D("-2").exp2() == D("0.25")
+    assert D("1024").log2() == D("10")
+    assert D("0.125").log2() == D("-3")
+    assert D("3").exp2m1() == D("7")
+    assert D("1").logp1() == D("2").log()
+
+
+def test_rsqrt_hypot_powr():
+    assert D("4").rSqrt() == D("0.5")
+    assert D("2").rSqrt() == D("0.7071067811865475244008443621048490")  # correctly rounded
+    assert D("3").hypot(D("4")) == D("5")
+    assert D("2").powr(D("10")) == D("1024")
+    assert D("-2").powr(D("2")).is_nan      # powr has no negative base
+    assert D("-2").pow(D("2")) == D("4")    # pow does
+
+
 def test_rootn_compound():
     assert D("8").rootn(3) == D("2")
     assert D("2").rootn(-1) == D("0.5")
@@ -65,6 +83,13 @@ def test_rounding_math_matches_context():
         assert r.exp(two).to_bid128() == ctx.exp(two).to_bid128()
         assert r.log(ten).to_bid128() == ctx.log(ten).to_bid128()
         assert r.log10(two).to_bid128() == ctx.log10(two).to_bid128()
+        assert r.exp2(half).to_bid128() == ctx.exp2(half).to_bid128()
+        assert r.exp2m1(half).to_bid128() == ctx.exp2m1(half).to_bid128()
+        assert r.log2(ten).to_bid128() == ctx.log2(ten).to_bid128()
+        assert r.logp1(half).to_bid128() == ctx.logp1(half).to_bid128()
+        assert r.rSqrt(two).to_bid128() == ctx.rSqrt(two).to_bid128()
+        assert r.hypot(two, three).to_bid128() == ctx.hypot(two, three).to_bid128()
+        assert r.powr(two, half).to_bid128() == ctx.powr(two, half).to_bid128()
         assert r.fma(two, three, half).to_bid128() == ctx.fma(two, three, half).to_bid128()
         assert r.pow(two, half).to_bid128() == ctx.pow(two, half).to_bid128()
         assert r.pown(two, 10).to_bid128() == ctx.pown(two, 10).to_bid128()
@@ -129,6 +154,13 @@ def test_log_zero_is_division_by_zero():
         DecimalContext().log(D("0"))
 
 
+def test_rsqrt_zero_is_division_by_zero():
+    assert D("0").rSqrt() == D("Infinity")
+    assert D("-0").rSqrt() == D("-Infinity")
+    with pytest.raises(m.DivisionByZero):
+        DecimalContext().rSqrt(D("0"))
+
+
 def test_compound_below_minus_one_is_invalid():
     assert D("-2").compound(3).is_nan
     with pytest.raises(m.InvalidOperation):
@@ -148,6 +180,13 @@ def test_context_math_matches_bare():
     ctx = DecimalContext(traps=NT)
     assert ctx.exp(D("1")) == D("1").exp()
     assert ctx.log(D("2")) == D("2").log()
+    assert ctx.log2(D("3")) == D("3").log2()
+    assert ctx.logp1(D("0.5")) == D("0.5").logp1()
+    assert ctx.exp2(D("0.5")) == D("0.5").exp2()
+    assert ctx.exp2m1(D("0.5")) == D("0.5").exp2m1()
+    assert ctx.rSqrt(D("3")) == D("3").rSqrt()
+    assert ctx.hypot(D("1"), D("2")) == D("1").hypot(D("2"))
+    assert ctx.powr(D("2"), D("0.5")) == D("2").powr(D("0.5"))
     assert ctx.log10(D("1000")) == D("3")
     assert ctx.pow(D("2"), D("10")) == D("1024")
     assert ctx.pown(D("3"), 4) == D("81")
@@ -171,3 +210,17 @@ def test_trapped_signal_raises_each_time_on_reused_context():
     assert DecimalFlags.INVALID_OPERATION in ctx.raised_flags  # flag stayed set
     with pytest.raises(m.InvalidOperation):
         ctx.square_root(D("-4"))  # must raise again despite the flag already set
+
+
+# --- IEEE 754-2019 Table 9.1 names ----------------------------------------
+
+def test_table_9_1_names():
+    from decimal128 import Rounding
+    names = ("exp", "expm1", "exp2", "exp2m1", "exp10", "exp10m1", "log", "log2", "log10",
+             "logp1", "log2p1", "log10p1", "hypot", "rSqrt", "compound", "rootn", "pown",
+             "pow", "powr")
+    for owner in (D, DecimalContext, Rounding):
+        for name in names:
+            assert hasattr(owner, name), "%s.%s" % (owner.__name__, name)
+        for old in ("ln", "lnp1", "rsqrt", "log1p"):
+            assert not hasattr(owner, old), "%s.%s" % (owner.__name__, old)

@@ -596,15 +596,21 @@ static PyObject *Decimal128_strip_trailing_zeros(Decimal128Object *self, PyObjec
 UNARY_OP_TTE(sqrt, d128_sqrt_tte)
 UNARY_OP_TTE(square, d128_square_tte)
 UNARY_OP_TTE(exp, d128_exp_tte)
+UNARY_OP_TTE(exp2, d128_exp2_tte)
 UNARY_OP_TTE(exp10, d128_exp10_tte)
 UNARY_OP_TTE(log, d128_log_tte)
+UNARY_OP_TTE(log2, d128_log2_tte)
 UNARY_OP_TTE(log10, d128_log10_tte)
 UNARY_OP_TTE(logp1, d128_logp1_tte)
 UNARY_OP_TTE(log2p1, d128_log2p1_tte)
 UNARY_OP_TTE(log10p1, d128_log10p1_tte)
 UNARY_OP_TTE(expm1, d128_expm1_tte)
+UNARY_OP_TTE(exp2m1, d128_exp2m1_tte)
 UNARY_OP_TTE(exp10m1, d128_exp10m1_tte)
+UNARY_OP_TTE(rSqrt, d128_rSqrt_tte)
+BINARY_OP_TTE(hypot, d128_hypot_tte)
 BINARY_OP_TTE(pow, d128_pow_tte)
+BINARY_OP_TTE(powr, d128_powr_tte)
 
 /* Fused multiply-add: self.fma(y, z) = self*y + z, single rounding (ties-to-even),
  * mapping to ctx.fma(self, y, z). */
@@ -1002,15 +1008,21 @@ static PyObject *_touint_rnd(PyObject *self, PyObject *args) {
 UNARY_RND(sqrt, d128_sqrt_rnd)
 UNARY_RND(square, d128_square_rnd)
 UNARY_RND(exp, d128_exp_rnd)
+UNARY_RND(exp2, d128_exp2_rnd)
 UNARY_RND(exp10, d128_exp10_rnd)
 UNARY_RND(log, d128_log_rnd)
+UNARY_RND(log2, d128_log2_rnd)
 UNARY_RND(log10, d128_log10_rnd)
 UNARY_RND(logp1, d128_logp1_rnd)
 UNARY_RND(log2p1, d128_log2p1_rnd)
 UNARY_RND(log10p1, d128_log10p1_rnd)
 UNARY_RND(expm1, d128_expm1_rnd)
+UNARY_RND(exp2m1, d128_exp2m1_rnd)
 UNARY_RND(exp10m1, d128_exp10m1_rnd)
+UNARY_RND(rSqrt, d128_rSqrt_rnd)
+BINARY_RND(hypot, d128_hypot_rnd)
 BINARY_RND(pow, d128_pow_rnd)
+BINARY_RND(powr, d128_powr_rnd)
 INTARG_RND(pown, d128_pown_rnd)
 INTARG_RND(rootn, d128_rootn_rnd)
 INTARG_RND(compound, d128_compound_rnd)
@@ -1112,10 +1124,15 @@ PyDoc_STRVAR(Decimal128_decimal_class_doc,
     "The IEEE 754 class of this value.");
 PyDoc_STRVAR(Decimal128_exp_doc,
     "e raised to this value (`e^x`), rounded ties-to-even. Correctly rounded.");
+PyDoc_STRVAR(Decimal128_exp2_doc,
+    "2 raised to this value (`2^x`), rounded ties-to-even (IEEE 754 `exp2`). Correctly rounded.");
 PyDoc_STRVAR(Decimal128_exp10_doc,
     "10 raised to this value (`10^x`), rounded ties-to-even. Correctly rounded.");
 PyDoc_STRVAR(Decimal128_exp10m1_doc,
     "10 raised to this value, minus one (`10^x - 1`), rounded ties-to-even (IEEE 754 `exp10m1`). "
+    "Correctly rounded.");
+PyDoc_STRVAR(Decimal128_exp2m1_doc,
+    "2 raised to this value, minus one (`2^x - 1`), rounded ties-to-even (IEEE 754 `exp2m1`). "
     "Correctly rounded.");
 PyDoc_STRVAR(Decimal128_expm1_doc,
     "`e` raised to this value, minus one (`e^x - 1`), accurate for x near 0 where computing `exp(x) "
@@ -1148,6 +1165,8 @@ PyDoc_STRVAR(Decimal128_from_dpd64_doc,
     "Decodes a value from its DPD64 interchange encoding (64-bit IEEE 754 decimal64). Every decimal64 "
     "value is a subset of decimal128, so this widening decode is exact -- never rounding or "
     "signaling.");
+PyDoc_STRVAR(Decimal128_hypot_doc,
+    "`sqrt(self^2 + other^2)`, rounded ties-to-even (IEEE 754 `hypot`). Correctly rounded.");
 PyDoc_STRVAR(Decimal128_is_canonical_doc,
     "`True` if this value is in canonical encoding (always `True` for the library's internal "
     "representation).");
@@ -1174,6 +1193,8 @@ PyDoc_STRVAR(Decimal128_is_zero_doc,
     "`True` if this value is positive or negative zero.");
 PyDoc_STRVAR(Decimal128_log_doc,
     "The natural logarithm (`log x`), rounded ties-to-even (IEEE 754 `log`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_log2_doc,
+    "The base-2 logarithm (`log2 x`), rounded ties-to-even (IEEE 754 `log2`). Correctly rounded.");
 PyDoc_STRVAR(Decimal128_logp1_doc,
     "The natural logarithm of one plus this value (`log(1 + x)`), accurate for x near 0 where "
     "computing `log` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`). Correctly "
@@ -1222,9 +1243,16 @@ PyDoc_STRVAR(Decimal128_pow_doc,
     "This value raised to the decimal power `exponent` (`self^exponent`), rounded ties-to-even (IEEE "
     "754 `pow`). A negative base with a non-integer exponent yields NaN (`INVALID_OPERATION`). "
     "Correctly rounded.");
+PyDoc_STRVAR(Decimal128_powr_doc,
+    "This value raised to the decimal power `exponent`, defined as `exp(exponent * log(self))` "
+    "(IEEE 754 `powr`), rounded ties-to-even. A negative base yields NaN (`INVALID_OPERATION`). "
+    "Correctly rounded.");
 PyDoc_STRVAR(Decimal128_pown_doc,
     "This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754 `pown`). "
     "Correctly rounded.");
+PyDoc_STRVAR(Decimal128_rSqrt_doc,
+    "The reciprocal square root (`1 / sqrt(x)`), rounded ties-to-even (IEEE 754 `rSqrt`). Correctly "
+    "rounded.");
 PyDoc_STRVAR(Decimal128_quantize_doc,
     "This value re-expressed to have the same quantum (exponent) as `other`, rounding the coefficient "
     "as needed (IEEE `quantize`).");
@@ -1312,10 +1340,14 @@ PyDoc_STRVAR(DecimalContext_divide_doc,
     "`a / b`, rounded and flag-tracked through this context.");
 PyDoc_STRVAR(DecimalContext_exp_doc,
     "`e^x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
+PyDoc_STRVAR(DecimalContext_exp2_doc,
+    "`2^x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_exp10_doc,
     "`10^x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_exp10m1_doc,
     "`10^x - 1`, flag-tracked through this context. Correctly rounded in every rounding direction.");
+PyDoc_STRVAR(DecimalContext_exp2m1_doc,
+    "`2^x - 1`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_expm1_doc,
     "`e^x - 1`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_flags_doc,
@@ -1324,11 +1356,16 @@ PyDoc_STRVAR(DecimalContext_flags_doc,
 PyDoc_STRVAR(DecimalContext_fma_doc,
     "`a * b + c` (fused multiply-add) with a single rounding, flag-tracked through this context. "
     "Matches Python `decimal.Context.fma` / GDAS `fusedMultiplyAdd`.");
+PyDoc_STRVAR(DecimalContext_hypot_doc,
+    "`sqrt(x^2 + y^2)` (IEEE 754 `hypot`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
 PyDoc_STRVAR(DecimalContext_integer_divide_doc,
     "The integer part of `a / b`, truncated toward zero (IEEE 754 `divideInteger`), flag-tracked.");
 PyDoc_STRVAR(DecimalContext_log_doc,
     "`log x` (the natural logarithm), flag-tracked through this context. Correctly rounded in every "
     "rounding direction.");
+PyDoc_STRVAR(DecimalContext_log2_doc,
+    "`log2 x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_logp1_doc,
     "`log(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_log10_doc,
@@ -1370,8 +1407,14 @@ PyDoc_STRVAR(DecimalContext_parse_or_nan_doc,
 PyDoc_STRVAR(DecimalContext_pow_doc,
     "`x^exponent` for a decimal power `exponent` (IEEE 754 `pow`), flag-tracked. Correctly rounded "
     "in every rounding direction.");
+PyDoc_STRVAR(DecimalContext_powr_doc,
+    "`x^exponent` defined as `exp(exponent * log(x))` (IEEE 754 `powr`), flag-tracked. Correctly "
+    "rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_pown_doc,
     "`x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_rSqrt_doc,
+    "`1 / sqrt(x)` (IEEE 754 `rSqrt`), flag-tracked through this context. Correctly rounded in every "
     "rounding direction.");
 PyDoc_STRVAR(DecimalContext_quantize_doc,
     "`x` re-expressed to share `other`'s quantum (IEEE `quantize`), flag-tracked through this "
@@ -1615,15 +1658,21 @@ static PyMethodDef Decimal128_methods[] = {
     {"square", (PyCFunction)Decimal128_square, METH_NOARGS, Decimal128_square_doc},
     {"fma", (PyCFunction)Decimal128_fma, METH_VARARGS, Decimal128_fma_doc},
     {"exp", (PyCFunction)Decimal128_exp, METH_NOARGS, Decimal128_exp_doc},
+    {"exp2", (PyCFunction)Decimal128_exp2, METH_NOARGS, Decimal128_exp2_doc},
     {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, Decimal128_exp10_doc},
     {"log", (PyCFunction)Decimal128_log, METH_NOARGS, Decimal128_log_doc},
+    {"log2", (PyCFunction)Decimal128_log2, METH_NOARGS, Decimal128_log2_doc},
     {"log10", (PyCFunction)Decimal128_log10, METH_NOARGS, Decimal128_log10_doc},
     {"logp1", (PyCFunction)Decimal128_logp1, METH_NOARGS, Decimal128_logp1_doc},
     {"log2p1", (PyCFunction)Decimal128_log2p1, METH_NOARGS, Decimal128_log2p1_doc},
     {"log10p1", (PyCFunction)Decimal128_log10p1, METH_NOARGS, Decimal128_log10p1_doc},
     {"expm1", (PyCFunction)Decimal128_expm1, METH_NOARGS, Decimal128_expm1_doc},
+    {"exp2m1", (PyCFunction)Decimal128_exp2m1, METH_NOARGS, Decimal128_exp2m1_doc},
     {"exp10m1", (PyCFunction)Decimal128_exp10m1, METH_NOARGS, Decimal128_exp10m1_doc},
+    {"rSqrt", (PyCFunction)Decimal128_rSqrt, METH_NOARGS, Decimal128_rSqrt_doc},
+    {"hypot", (PyCFunction)Decimal128_hypot, METH_O, Decimal128_hypot_doc},
     {"pow", (PyCFunction)Decimal128_pow, METH_O, Decimal128_pow_doc},
+    {"powr", (PyCFunction)Decimal128_powr, METH_O, Decimal128_powr_doc},
     {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, Decimal128_pown_doc},
     {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, Decimal128_rootn_doc},
     {"compound", (PyCFunction)Decimal128_compound, METH_VARARGS, Decimal128_compound_doc},
@@ -2046,15 +2095,21 @@ static PyObject *DecimalContext_from_int64_qexp(DecimalContextObject *self, PyOb
 }
 
 CTX_UNOP(exp, d128_exp_ctx)
+CTX_UNOP(exp2, d128_exp2_ctx)
 CTX_UNOP(exp10, d128_exp10_ctx)
 CTX_UNOP(log, d128_log_ctx)
+CTX_UNOP(log2, d128_log2_ctx)
 CTX_UNOP(log10, d128_log10_ctx)
 CTX_UNOP(logp1, d128_logp1_ctx)
 CTX_UNOP(log2p1, d128_log2p1_ctx)
 CTX_UNOP(log10p1, d128_log10p1_ctx)
 CTX_UNOP(expm1, d128_expm1_ctx)
+CTX_UNOP(exp2m1, d128_exp2m1_ctx)
 CTX_UNOP(exp10m1, d128_exp10m1_ctx)
+CTX_UNOP(rSqrt, d128_rSqrt_ctx)
+CTX_BINOP(hypot, d128_hypot_ctx)
 CTX_BINOP(pow, d128_pow_ctx)
+CTX_BINOP(powr, d128_powr_ctx)
 
 static PyObject *DecimalContext_pown(DecimalContextObject *self, PyObject *args) {
     PyObject *a_obj, *n_obj;
@@ -2191,15 +2246,21 @@ static PyMethodDef DecimalContext_methods[] = {
     {"scaleb", (PyCFunction)DecimalContext_scaleb, METH_VARARGS, DecimalContext_scaleb_doc},
     {"from_int64_qexp", (PyCFunction)DecimalContext_from_int64_qexp, METH_VARARGS, DecimalContext_from_int64_qexp_doc},
     {"exp", (PyCFunction)DecimalContext_exp, METH_VARARGS, DecimalContext_exp_doc},
+    {"exp2", (PyCFunction)DecimalContext_exp2, METH_VARARGS, DecimalContext_exp2_doc},
     {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, DecimalContext_exp10_doc},
     {"log", (PyCFunction)DecimalContext_log, METH_VARARGS, DecimalContext_log_doc},
+    {"log2", (PyCFunction)DecimalContext_log2, METH_VARARGS, DecimalContext_log2_doc},
     {"log10", (PyCFunction)DecimalContext_log10, METH_VARARGS, DecimalContext_log10_doc},
     {"logp1", (PyCFunction)DecimalContext_logp1, METH_VARARGS, DecimalContext_logp1_doc},
     {"log2p1", (PyCFunction)DecimalContext_log2p1, METH_VARARGS, DecimalContext_log2p1_doc},
     {"log10p1", (PyCFunction)DecimalContext_log10p1, METH_VARARGS, DecimalContext_log10p1_doc},
     {"expm1", (PyCFunction)DecimalContext_expm1, METH_VARARGS, DecimalContext_expm1_doc},
+    {"exp2m1", (PyCFunction)DecimalContext_exp2m1, METH_VARARGS, DecimalContext_exp2m1_doc},
     {"exp10m1", (PyCFunction)DecimalContext_exp10m1, METH_VARARGS, DecimalContext_exp10m1_doc},
+    {"rSqrt", (PyCFunction)DecimalContext_rSqrt, METH_VARARGS, DecimalContext_rSqrt_doc},
+    {"hypot", (PyCFunction)DecimalContext_hypot, METH_VARARGS, DecimalContext_hypot_doc},
     {"pow", (PyCFunction)DecimalContext_pow, METH_VARARGS, DecimalContext_pow_doc},
+    {"powr", (PyCFunction)DecimalContext_powr, METH_VARARGS, DecimalContext_powr_doc},
     {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, DecimalContext_pown_doc},
     {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, DecimalContext_rootn_doc},
     {"compound", (PyCFunction)DecimalContext_compound, METH_VARARGS, DecimalContext_compound_doc},
@@ -2600,15 +2661,21 @@ static PyMethodDef module_methods[] = {
     {"_square_rnd", _square_rnd, METH_VARARGS, NULL},
     {"_fma_rnd", _fma_rnd, METH_VARARGS, NULL},
     {"_exp_rnd", _exp_rnd, METH_VARARGS, NULL},
+    {"_exp2_rnd", _exp2_rnd, METH_VARARGS, NULL},
     {"_exp10_rnd", _exp10_rnd, METH_VARARGS, NULL},
     {"_log_rnd", _log_rnd, METH_VARARGS, NULL},
+    {"_log2_rnd", _log2_rnd, METH_VARARGS, NULL},
     {"_log10_rnd", _log10_rnd, METH_VARARGS, NULL},
     {"_logp1_rnd", _logp1_rnd, METH_VARARGS, NULL},
     {"_log2p1_rnd", _log2p1_rnd, METH_VARARGS, NULL},
     {"_log10p1_rnd", _log10p1_rnd, METH_VARARGS, NULL},
     {"_expm1_rnd", _expm1_rnd, METH_VARARGS, NULL},
+    {"_exp2m1_rnd", _exp2m1_rnd, METH_VARARGS, NULL},
     {"_exp10m1_rnd", _exp10m1_rnd, METH_VARARGS, NULL},
+    {"_rSqrt_rnd", _rSqrt_rnd, METH_VARARGS, NULL},
+    {"_hypot_rnd", _hypot_rnd, METH_VARARGS, NULL},
     {"_pow_rnd", _pow_rnd, METH_VARARGS, NULL},
+    {"_powr_rnd", _powr_rnd, METH_VARARGS, NULL},
     {"_pown_rnd", _pown_rnd, METH_VARARGS, NULL},
     {"_rootn_rnd", _rootn_rnd, METH_VARARGS, NULL},
     {"_compound_rnd", _compound_rnd, METH_VARARGS, NULL},
