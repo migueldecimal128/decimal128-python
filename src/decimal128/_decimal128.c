@@ -555,6 +555,40 @@ static PyObject *Decimal128_scaleb(Decimal128Object *self, PyObject *args) {
     return _wrap(d128_scaleB_ctxnull(self->_v, _sat_int(n), NULL));
 }
 
+/* Parses from_int64_qexp's (n, qexp): n a signed 64-bit coefficient, qexp the
+ * quantum exponent, saturated to the core's `int` as scaleb saturates it. */
+static int _int64_qexp_args(PyObject *args, int64_t *n, int *qexp) {
+    PyObject *n_obj, *q_obj;
+    if (!PyArg_ParseTuple(args, "OO", &n_obj, &q_obj)) return 0;
+    if (!PyLong_Check(n_obj) || PyBool_Check(n_obj)) {
+        PyErr_SetString(PyExc_TypeError, "coefficient must be an int");
+        return 0;
+    }
+    long long v = PyLong_AsLongLong(n_obj);
+    if (v == -1 && PyErr_Occurred()) {
+        PyErr_Clear();
+        PyErr_SetString(PyExc_OverflowError,
+            "coefficient must be a signed 64-bit integer (-2**63 <= n < 2**63)");
+        return 0;
+    }
+    long q = PyLong_AsLong(q_obj);
+    if (q == -1 && PyErr_Occurred()) return 0;
+    *n = (int64_t)v;
+    *qexp = _sat_int(q);
+    return 1;
+}
+
+/* `n * 10^qexp` from a signed coefficient and a quantum exponent (a SQL or
+ * Parquet DECIMAL(p, s) value gives qexp = -s). A qexp in -6176..6111 packs
+ * exactly, keeping qexp as the quantum; outside it the result is
+ * scaleb(n, qexp), rounded ties to even. A zero n gives +0. */
+static PyObject *Decimal128_from_int64_qexp(PyObject *cls, PyObject *args) {
+    int64_t n;
+    int q;
+    if (!_int64_qexp_args(args, &n, &q)) return NULL;
+    return _wrap(d128_fromInt64QExp_ctxnull(n, q, NULL));
+}
+
 static PyObject *Decimal128_strip_trailing_zeros(Decimal128Object *self, PyObject *Py_UNUSED(ignored)) {
     return _wrap(d128_stripTrailingZeros(self->_v, 34));
 }
@@ -1094,6 +1128,12 @@ PyDoc_STRVAR(Decimal128_fits_uint64_doc,
     "`True` if this value is finite, non-negative in value, and lies in `0...UInt64.max`. `-0` fits "
     "(it converts to `0`); a negative nonzero value does not. Like `fits_int64`, a range test only -- "
     "it does not check integrality. NaN and infinity are `False`.");
+PyDoc_STRVAR(Decimal128_from_int64_qexp_doc,
+    "`n * 10^qexp` from a signed 64-bit coefficient `n` and a quantum exponent `qexp` (a SQL or "
+    "Parquet `DECIMAL(p, s)` value gives `qexp = -s`). A `qexp` in -6176..6111 packs exactly, keeping "
+    "`qexp` as the quantum, and signals nothing; outside that range the result is `scaleb(n, qexp)`, "
+    "rounded ties-to-even. A zero `n` gives +0, never -0. Use `context.from_int64_qexp` for another "
+    "rounding direction or flag tracking.");
 PyDoc_STRVAR(Decimal128_fma_doc,
     "`self * a + b` computed with a single rounding (ties-to-even).");
 PyDoc_STRVAR(Decimal128_from_bid128_doc,
@@ -1356,6 +1396,10 @@ PyDoc_STRVAR(DecimalContext_rounding_doc,
     "accumulated (the underlying sink is shared across the rounding change).");
 PyDoc_STRVAR(DecimalContext_scaleb_doc,
     "`x` multiplied by `10^n` (IEEE `scaleb`), flag-tracked through this context.");
+PyDoc_STRVAR(DecimalContext_from_int64_qexp_doc,
+    "`n * 10^qexp` from a signed 64-bit coefficient and a quantum exponent, flag-tracked through this "
+    "context: a `qexp` in -6176..6111 packs exactly and signals nothing; outside it the result is "
+    "`scaleb(n, qexp)` rounded in this context's direction, with its overflow, underflow and inexact.");
 PyDoc_STRVAR(DecimalContext_square_doc,
     "`x^2` (`x * x`), rounded and flag-tracked through this context.");
 PyDoc_STRVAR(DecimalContext_square_root_doc,
@@ -1606,6 +1650,7 @@ static PyMethodDef Decimal128_methods[] = {
     {"from_bid64", (PyCFunction)Decimal128_from_bid64, METH_O | METH_CLASS, Decimal128_from_bid64_doc},
     {"from_dpd128", (PyCFunction)Decimal128_from_dpd128, METH_O | METH_CLASS, Decimal128_from_dpd128_doc},
     {"from_dpd64", (PyCFunction)Decimal128_from_dpd64, METH_O | METH_CLASS, Decimal128_from_dpd64_doc},
+    {"from_int64_qexp", (PyCFunction)Decimal128_from_int64_qexp, METH_VARARGS | METH_CLASS, Decimal128_from_int64_qexp_doc},
     {NULL, NULL, 0, NULL}
 };
 
@@ -1983,6 +2028,22 @@ static PyObject *DecimalContext_scaleb(DecimalContextObject *self, PyObject *arg
     return _wrap(r);
 }
 
+static PyObject *DecimalContext_from_int64_qexp(DecimalContextObject *self, PyObject *args) {
+    int64_t n;
+    int q;
+    if (!_int64_qexp_args(args, &n, &q)) return NULL;
+    Flags f = flags_make();
+    Context c = context_make(self->rounding, &f);
+    D128 r = d128_fromInt64QExp_ctxnull(n, q, &c);
+    self->flags |= f.bits;
+    int trapped = f.bits & self->traps;
+    if (trapped) {
+        _raise_traps(trapped);
+        return NULL;
+    }
+    return _wrap(r);
+}
+
 CTX_UNOP(exp, d128_exp_ctx)
 CTX_UNOP(exp10, d128_exp10_ctx)
 CTX_UNOP(ln, d128_ln_ctx)
@@ -2127,6 +2188,7 @@ static PyMethodDef DecimalContext_methods[] = {
     {"strip_trailing_zeros", (PyCFunction)DecimalContext_strip_trailing_zeros, METH_VARARGS, DecimalContext_strip_trailing_zeros_doc},
     {"logb", (PyCFunction)DecimalContext_logb, METH_VARARGS, DecimalContext_logb_doc},
     {"scaleb", (PyCFunction)DecimalContext_scaleb, METH_VARARGS, DecimalContext_scaleb_doc},
+    {"from_int64_qexp", (PyCFunction)DecimalContext_from_int64_qexp, METH_VARARGS, DecimalContext_from_int64_qexp_doc},
     {"exp", (PyCFunction)DecimalContext_exp, METH_VARARGS, DecimalContext_exp_doc},
     {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, DecimalContext_exp10_doc},
     {"ln", (PyCFunction)DecimalContext_ln, METH_VARARGS, DecimalContext_ln_doc},
