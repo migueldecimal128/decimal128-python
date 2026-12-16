@@ -354,12 +354,12 @@ def _plan(case, ctx):
         return un_rnd(ctx.exp, rnd.exp)
     if op == "exp10":
         return un_rnd(ctx.exp10, rnd.exp10)
-    if op == "ln":
-        return un_rnd(ctx.ln, rnd.ln)
+    if op == "log":
+        return un_rnd(ctx.log, rnd.log)
     if op == "log10":
         return un_rnd(ctx.log10, rnd.log10)
-    if op == "lnp1":
-        return un_rnd(ctx.lnp1, rnd.lnp1)
+    if op == "logp1":
+        return un_rnd(ctx.logp1, rnd.logp1)
     if op == "log2p1":
         return un_rnd(ctx.log2p1, rnd.log2p1)
     if op == "log10p1":

@@ -22,9 +22,9 @@ def test_exp_exp10():
     assert D("0").exp10() == D("1")
 
 
-def test_ln_log10():
-    assert D("1").ln() == D("0")
-    assert D("1").exp().ln() == D("0.9999999999999999999999999999999998")  # ln(e), ~1
+def test_log_log10():
+    assert D("1").log() == D("0")
+    assert D("1").exp().log() == D("0.9999999999999999999999999999999998")  # log(e), ~1
     assert D("1000").log10() == D("3")
     assert D("0.001").log10() == D("-3")
 
@@ -63,7 +63,7 @@ def test_rounding_math_matches_context():
         assert r.square_root(two).to_bid128() == ctx.square_root(two).to_bid128()
         assert r.square(three).to_bid128() == ctx.square(three).to_bid128()
         assert r.exp(two).to_bid128() == ctx.exp(two).to_bid128()
-        assert r.ln(ten).to_bid128() == ctx.ln(ten).to_bid128()
+        assert r.log(ten).to_bid128() == ctx.log(ten).to_bid128()
         assert r.log10(two).to_bid128() == ctx.log10(two).to_bid128()
         assert r.fma(two, three, half).to_bid128() == ctx.fma(two, three, half).to_bid128()
         assert r.pow(two, half).to_bid128() == ctx.pow(two, half).to_bid128()
@@ -71,8 +71,8 @@ def test_rounding_math_matches_context():
         assert r.rootn(two, 3).to_bid128() == ctx.rootn(two, 3).to_bid128()
         assert r.compound(half, 3).to_bid128() == ctx.compound(half, 3).to_bid128()
     # directed rounding of an inexact result actually diverges (teeth).
-    assert (Rounding.TOWARD_POSITIVE.ln(D("10")).to_bid128()
-            != Rounding.TOWARD_NEGATIVE.ln(D("10")).to_bid128())
+    assert (Rounding.TOWARD_POSITIVE.log(D("10")).to_bid128()
+            != Rounding.TOWARD_NEGATIVE.log(D("10")).to_bid128())
 
 
 def test_gdas_rounding_modes():
@@ -111,10 +111,10 @@ def test_three_arg_pow_unsupported():
 
 # --- domain behavior: bare returns NaN/Inf; ctx traps ---------------------
 
-def test_ln_negative_is_invalid():
-    assert D("-1").ln().is_nan
+def test_log_negative_is_invalid():
+    assert D("-1").log().is_nan
     with pytest.raises(m.InvalidOperation):
-        DecimalContext().ln(D("-1"))
+        DecimalContext().log(D("-1"))
 
 
 def test_sqrt_negative_is_invalid():
@@ -123,10 +123,10 @@ def test_sqrt_negative_is_invalid():
         DecimalContext().square_root(D("-4"))
 
 
-def test_ln_zero_is_division_by_zero():
-    assert D("0").ln() == D("-Infinity")
+def test_log_zero_is_division_by_zero():
+    assert D("0").log() == D("-Infinity")
     with pytest.raises(m.DivisionByZero):
-        DecimalContext().ln(D("0"))
+        DecimalContext().log(D("0"))
 
 
 def test_compound_below_minus_one_is_invalid():
@@ -147,7 +147,7 @@ def test_exp_overflow():
 def test_context_math_matches_bare():
     ctx = DecimalContext(traps=NT)
     assert ctx.exp(D("1")) == D("1").exp()
-    assert ctx.ln(D("2")) == D("2").ln()
+    assert ctx.log(D("2")) == D("2").log()
     assert ctx.log10(D("1000")) == D("3")
     assert ctx.pow(D("2"), D("10")) == D("1024")
     assert ctx.pown(D("3"), 4) == D("81")
@@ -167,7 +167,7 @@ def test_trapped_signal_raises_each_time_on_reused_context():
     # A flag left set by a prior trapped op must not suppress the next op's trap.
     ctx = DecimalContext()  # traps InvalidOperation
     with pytest.raises(m.InvalidOperation):
-        ctx.ln(D("-1"))
+        ctx.log(D("-1"))
     assert DecimalFlags.INVALID_OPERATION in ctx.raised_flags  # flag stayed set
     with pytest.raises(m.InvalidOperation):
         ctx.square_root(D("-4"))  # must raise again despite the flag already set

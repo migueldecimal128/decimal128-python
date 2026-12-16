@@ -597,9 +597,9 @@ UNARY_OP_TTE(sqrt, d128_sqrt_tte)
 UNARY_OP_TTE(square, d128_square_tte)
 UNARY_OP_TTE(exp, d128_exp_tte)
 UNARY_OP_TTE(exp10, d128_exp10_tte)
-UNARY_OP_TTE(ln, d128_ln_tte)
+UNARY_OP_TTE(log, d128_log_tte)
 UNARY_OP_TTE(log10, d128_log10_tte)
-UNARY_OP_TTE(lnp1, d128_lnp1_tte)
+UNARY_OP_TTE(logp1, d128_logp1_tte)
 UNARY_OP_TTE(log2p1, d128_log2p1_tte)
 UNARY_OP_TTE(log10p1, d128_log10p1_tte)
 UNARY_OP_TTE(expm1, d128_expm1_tte)
@@ -1003,9 +1003,9 @@ UNARY_RND(sqrt, d128_sqrt_rnd)
 UNARY_RND(square, d128_square_rnd)
 UNARY_RND(exp, d128_exp_rnd)
 UNARY_RND(exp10, d128_exp10_rnd)
-UNARY_RND(ln, d128_ln_rnd)
+UNARY_RND(log, d128_log_rnd)
 UNARY_RND(log10, d128_log10_rnd)
-UNARY_RND(lnp1, d128_lnp1_rnd)
+UNARY_RND(logp1, d128_logp1_rnd)
 UNARY_RND(log2p1, d128_log2p1_rnd)
 UNARY_RND(log10p1, d128_log10p1_rnd)
 UNARY_RND(expm1, d128_expm1_rnd)
@@ -1172,11 +1172,11 @@ PyDoc_STRVAR(Decimal128_is_totally_ordered_by_magnitude_below_or_equal_to_doc,
     "The magnitude form of `is_totally_ordered_below_or_equal_to` (signs ignored).");
 PyDoc_STRVAR(Decimal128_is_zero_doc,
     "`True` if this value is positive or negative zero.");
-PyDoc_STRVAR(Decimal128_ln_doc,
-    "The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded.");
-PyDoc_STRVAR(Decimal128_lnp1_doc,
-    "The natural logarithm of one plus this value (`ln(1 + x)`), accurate for x near 0 where "
-    "computing `ln` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`). Correctly "
+PyDoc_STRVAR(Decimal128_log_doc,
+    "The natural logarithm (`log x`), rounded ties-to-even (IEEE 754 `log`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_logp1_doc,
+    "The natural logarithm of one plus this value (`log(1 + x)`), accurate for x near 0 where "
+    "computing `log` of `1 + x` would lose digits, rounded ties-to-even (IEEE 754 `logp1`). Correctly "
     "rounded.");
 PyDoc_STRVAR(Decimal128_log10_doc,
     "The base-10 logarithm (`log10 x`), rounded ties-to-even. Correctly rounded.");
@@ -1326,10 +1326,11 @@ PyDoc_STRVAR(DecimalContext_fma_doc,
     "Matches Python `decimal.Context.fma` / GDAS `fusedMultiplyAdd`.");
 PyDoc_STRVAR(DecimalContext_integer_divide_doc,
     "The integer part of `a / b`, truncated toward zero (IEEE 754 `divideInteger`), flag-tracked.");
-PyDoc_STRVAR(DecimalContext_ln_doc,
-    "`ln x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
-PyDoc_STRVAR(DecimalContext_lnp1_doc,
-    "`ln(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding direction.");
+PyDoc_STRVAR(DecimalContext_log_doc,
+    "`log x` (the natural logarithm), flag-tracked through this context. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_logp1_doc,
+    "`log(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_log10_doc,
     "`log10 x`, flag-tracked through this context. Correctly rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_log10p1_doc,
@@ -1615,9 +1616,9 @@ static PyMethodDef Decimal128_methods[] = {
     {"fma", (PyCFunction)Decimal128_fma, METH_VARARGS, Decimal128_fma_doc},
     {"exp", (PyCFunction)Decimal128_exp, METH_NOARGS, Decimal128_exp_doc},
     {"exp10", (PyCFunction)Decimal128_exp10, METH_NOARGS, Decimal128_exp10_doc},
-    {"ln", (PyCFunction)Decimal128_ln, METH_NOARGS, Decimal128_ln_doc},
+    {"log", (PyCFunction)Decimal128_log, METH_NOARGS, Decimal128_log_doc},
     {"log10", (PyCFunction)Decimal128_log10, METH_NOARGS, Decimal128_log10_doc},
-    {"lnp1", (PyCFunction)Decimal128_lnp1, METH_NOARGS, Decimal128_lnp1_doc},
+    {"logp1", (PyCFunction)Decimal128_logp1, METH_NOARGS, Decimal128_logp1_doc},
     {"log2p1", (PyCFunction)Decimal128_log2p1, METH_NOARGS, Decimal128_log2p1_doc},
     {"log10p1", (PyCFunction)Decimal128_log10p1, METH_NOARGS, Decimal128_log10p1_doc},
     {"expm1", (PyCFunction)Decimal128_expm1, METH_NOARGS, Decimal128_expm1_doc},
@@ -2046,9 +2047,9 @@ static PyObject *DecimalContext_from_int64_qexp(DecimalContextObject *self, PyOb
 
 CTX_UNOP(exp, d128_exp_ctx)
 CTX_UNOP(exp10, d128_exp10_ctx)
-CTX_UNOP(ln, d128_ln_ctx)
+CTX_UNOP(log, d128_log_ctx)
 CTX_UNOP(log10, d128_log10_ctx)
-CTX_UNOP(lnp1, d128_lnp1_ctx)
+CTX_UNOP(logp1, d128_logp1_ctx)
 CTX_UNOP(log2p1, d128_log2p1_ctx)
 CTX_UNOP(log10p1, d128_log10p1_ctx)
 CTX_UNOP(expm1, d128_expm1_ctx)
@@ -2191,9 +2192,9 @@ static PyMethodDef DecimalContext_methods[] = {
     {"from_int64_qexp", (PyCFunction)DecimalContext_from_int64_qexp, METH_VARARGS, DecimalContext_from_int64_qexp_doc},
     {"exp", (PyCFunction)DecimalContext_exp, METH_VARARGS, DecimalContext_exp_doc},
     {"exp10", (PyCFunction)DecimalContext_exp10, METH_VARARGS, DecimalContext_exp10_doc},
-    {"ln", (PyCFunction)DecimalContext_ln, METH_VARARGS, DecimalContext_ln_doc},
+    {"log", (PyCFunction)DecimalContext_log, METH_VARARGS, DecimalContext_log_doc},
     {"log10", (PyCFunction)DecimalContext_log10, METH_VARARGS, DecimalContext_log10_doc},
-    {"lnp1", (PyCFunction)DecimalContext_lnp1, METH_VARARGS, DecimalContext_lnp1_doc},
+    {"logp1", (PyCFunction)DecimalContext_logp1, METH_VARARGS, DecimalContext_logp1_doc},
     {"log2p1", (PyCFunction)DecimalContext_log2p1, METH_VARARGS, DecimalContext_log2p1_doc},
     {"log10p1", (PyCFunction)DecimalContext_log10p1, METH_VARARGS, DecimalContext_log10p1_doc},
     {"expm1", (PyCFunction)DecimalContext_expm1, METH_VARARGS, DecimalContext_expm1_doc},
@@ -2600,9 +2601,9 @@ static PyMethodDef module_methods[] = {
     {"_fma_rnd", _fma_rnd, METH_VARARGS, NULL},
     {"_exp_rnd", _exp_rnd, METH_VARARGS, NULL},
     {"_exp10_rnd", _exp10_rnd, METH_VARARGS, NULL},
-    {"_ln_rnd", _ln_rnd, METH_VARARGS, NULL},
+    {"_log_rnd", _log_rnd, METH_VARARGS, NULL},
     {"_log10_rnd", _log10_rnd, METH_VARARGS, NULL},
-    {"_lnp1_rnd", _lnp1_rnd, METH_VARARGS, NULL},
+    {"_logp1_rnd", _logp1_rnd, METH_VARARGS, NULL},
     {"_log2p1_rnd", _log2p1_rnd, METH_VARARGS, NULL},
     {"_log10p1_rnd", _log10p1_rnd, METH_VARARGS, NULL},
     {"_expm1_rnd", _expm1_rnd, METH_VARARGS, NULL},

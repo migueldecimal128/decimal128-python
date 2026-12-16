@@ -124,20 +124,20 @@ def _Rounding_exp10(self, a):
     from ._decimal128 import _exp10_rnd
     return _exp10_rnd(a, self.value)
 
-def _Rounding_ln(self, a):
-    """`ln x`, rounded in this direction. Correctly rounded."""
-    from ._decimal128 import _ln_rnd
-    return _ln_rnd(a, self.value)
+def _Rounding_log(self, a):
+    """`log x` (the natural logarithm), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _log_rnd
+    return _log_rnd(a, self.value)
 
 def _Rounding_log10(self, a):
     """`log10 x`, rounded in this direction. Correctly rounded."""
     from ._decimal128 import _log10_rnd
     return _log10_rnd(a, self.value)
 
-def _Rounding_lnp1(self, a):
-    """`ln(1 + x)`, rounded in this direction. Correctly rounded."""
-    from ._decimal128 import _lnp1_rnd
-    return _lnp1_rnd(a, self.value)
+def _Rounding_logp1(self, a):
+    """`log(1 + x)`, rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _logp1_rnd
+    return _logp1_rnd(a, self.value)
 
 def _Rounding_log2p1(self, a):
     """`log2(1 + x)`, rounded in this direction. Correctly rounded."""
@@ -195,9 +195,9 @@ Rounding.square = _Rounding_square
 Rounding.fma = _Rounding_fma
 Rounding.exp = _Rounding_exp
 Rounding.exp10 = _Rounding_exp10
-Rounding.ln = _Rounding_ln
+Rounding.log = _Rounding_log
 Rounding.log10 = _Rounding_log10
-Rounding.lnp1 = _Rounding_lnp1
+Rounding.logp1 = _Rounding_logp1
 Rounding.log2p1 = _Rounding_log2p1
 Rounding.log10p1 = _Rounding_log10p1
 Rounding.expm1 = _Rounding_expm1

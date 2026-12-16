@@ -47,7 +47,7 @@ Finance.compound_interest(Decimal128("1000"), Decimal128("0.1"), 2)   # 1210.00
 The surface mirrors `WrapperLayer.md`: bare `+ - * /`, comparisons, sign ops,
 classification, quantum, `quantize`/`round_to_integral`/`scaleb`/`logb`,
 min/max, `next_up`/`next_down`, integer conversion, the §9.2 elementary
-functions (`exp`/`ln`/`pow`/`rootn`/…), BID/DPD interchange, and a `Finance`
+functions (`exp`/`log`/`pow`/`rootn`/…), BID/DPD interchange, and a `Finance`
 namespace. The rounding/context forms of arithmetic are receiver methods on
 `Rounding` / `DecimalContext` (§11 modifier-as-receiver).
 
