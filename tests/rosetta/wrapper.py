@@ -382,6 +382,18 @@ def _plan(case, ctx):
         return binop_rnd(ctx.pow, rnd.pow)
     if op == "powr":
         return binop_rnd(ctx.powr, rnd.powr)
+    if op == "sinh":
+        return un_rnd(ctx.sinh, rnd.sinh)
+    if op == "cosh":
+        return un_rnd(ctx.cosh, rnd.cosh)
+    if op == "tanh":
+        return un_rnd(ctx.tanh, rnd.tanh)
+    if op == "asinh":
+        return un_rnd(ctx.asinh, rnd.asinh)
+    if op == "acosh":
+        return un_rnd(ctx.acosh, rnd.acosh)
+    if op == "atanh":
+        return un_rnd(ctx.atanh, rnd.atanh)
     if op == "pown":
         return int_rnd(ctx.pown, rnd.pown)
     if op == "rootn":

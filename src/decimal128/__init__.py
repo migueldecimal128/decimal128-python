@@ -197,6 +197,36 @@ def _Rounding_powr(self, a, b):
     from ._decimal128 import _powr_rnd
     return _powr_rnd(a, b, self.value)
 
+def _Rounding_sinh(self, a):
+    """`sinh x` (IEEE 754 `sinh`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _sinh_rnd
+    return _sinh_rnd(a, self.value)
+
+def _Rounding_cosh(self, a):
+    """`cosh x` (IEEE 754 `cosh`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _cosh_rnd
+    return _cosh_rnd(a, self.value)
+
+def _Rounding_tanh(self, a):
+    """`tanh x` (IEEE 754 `tanh`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _tanh_rnd
+    return _tanh_rnd(a, self.value)
+
+def _Rounding_asinh(self, a):
+    """`asinh x` (IEEE 754 `asinh`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _asinh_rnd
+    return _asinh_rnd(a, self.value)
+
+def _Rounding_acosh(self, a):
+    """`acosh x` (IEEE 754 `acosh`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _acosh_rnd
+    return _acosh_rnd(a, self.value)
+
+def _Rounding_atanh(self, a):
+    """`atanh x` (IEEE 754 `atanh`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _atanh_rnd
+    return _atanh_rnd(a, self.value)
+
 def _Rounding_pown(self, a, n):
     """`x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
     rounded."""
@@ -241,6 +271,12 @@ Rounding.rSqrt = _Rounding_rSqrt
 Rounding.hypot = _Rounding_hypot
 Rounding.pow = _Rounding_pow
 Rounding.powr = _Rounding_powr
+Rounding.sinh = _Rounding_sinh
+Rounding.cosh = _Rounding_cosh
+Rounding.tanh = _Rounding_tanh
+Rounding.asinh = _Rounding_asinh
+Rounding.acosh = _Rounding_acosh
+Rounding.atanh = _Rounding_atanh
 Rounding.pown = _Rounding_pown
 Rounding.rootn = _Rounding_rootn
 Rounding.compound = _Rounding_compound

@@ -54,6 +54,34 @@ def test_rsqrt_hypot_powr():
     assert D("-2").pow(D("2")) == D("4")    # pow does
 
 
+def test_hyperbolic():
+    assert D("0").sinh() == D("0")
+    assert D("0").cosh() == D("1")
+    assert D("0").tanh() == D("0")
+    assert D("1").acosh() == D("0")
+    assert D("1").sinh() == D("1.175201193643801456882381850595601")  # correctly rounded
+    assert D("1").cosh() == D("1.543080634815243778477905620757062")
+    assert D("1").tanh() == D("0.7615941559557648881194582826047936")
+    assert D("1").asinh() == D("0.8813735870195430252326093249797923")
+    assert D("2").acosh() == D("1.316957896924816708625046347307968")
+    assert D("0.5").atanh() == D("0.5493061443340548456976226184612629")
+    assert D("-1").sinh() == -D("1").sinh()
+    assert D("-1").cosh() == D("1").cosh()
+
+
+def test_hyperbolic_domain():
+    assert D("0.5").acosh().is_nan
+    assert D("2").atanh().is_nan
+    assert D("1").atanh() == D("Infinity")
+    assert D("-1").atanh() == D("-Infinity")
+    with pytest.raises(m.InvalidOperation):
+        DecimalContext().acosh(D("0.5"))
+    with pytest.raises(m.InvalidOperation):
+        DecimalContext().atanh(D("2"))
+    with pytest.raises(m.DivisionByZero):
+        DecimalContext().atanh(D("1"))
+
+
 def test_rootn_compound():
     assert D("8").rootn(3) == D("2")
     assert D("2").rootn(-1) == D("0.5")
@@ -90,6 +118,12 @@ def test_rounding_math_matches_context():
         assert r.rSqrt(two).to_bid128() == ctx.rSqrt(two).to_bid128()
         assert r.hypot(two, three).to_bid128() == ctx.hypot(two, three).to_bid128()
         assert r.powr(two, half).to_bid128() == ctx.powr(two, half).to_bid128()
+        assert r.sinh(half).to_bid128() == ctx.sinh(half).to_bid128()
+        assert r.cosh(half).to_bid128() == ctx.cosh(half).to_bid128()
+        assert r.tanh(half).to_bid128() == ctx.tanh(half).to_bid128()
+        assert r.asinh(half).to_bid128() == ctx.asinh(half).to_bid128()
+        assert r.acosh(two).to_bid128() == ctx.acosh(two).to_bid128()
+        assert r.atanh(half).to_bid128() == ctx.atanh(half).to_bid128()
         assert r.fma(two, three, half).to_bid128() == ctx.fma(two, three, half).to_bid128()
         assert r.pow(two, half).to_bid128() == ctx.pow(two, half).to_bid128()
         assert r.pown(two, 10).to_bid128() == ctx.pown(two, 10).to_bid128()
@@ -187,6 +221,12 @@ def test_context_math_matches_bare():
     assert ctx.rSqrt(D("3")) == D("3").rSqrt()
     assert ctx.hypot(D("1"), D("2")) == D("1").hypot(D("2"))
     assert ctx.powr(D("2"), D("0.5")) == D("2").powr(D("0.5"))
+    assert ctx.sinh(D("0.5")) == D("0.5").sinh()
+    assert ctx.cosh(D("0.5")) == D("0.5").cosh()
+    assert ctx.tanh(D("0.5")) == D("0.5").tanh()
+    assert ctx.asinh(D("0.5")) == D("0.5").asinh()
+    assert ctx.acosh(D("3")) == D("3").acosh()
+    assert ctx.atanh(D("0.5")) == D("0.5").atanh()
     assert ctx.log10(D("1000")) == D("3")
     assert ctx.pow(D("2"), D("10")) == D("1024")
     assert ctx.pown(D("3"), 4) == D("81")
@@ -218,7 +258,7 @@ def test_table_9_1_names():
     from decimal128 import Rounding
     names = ("exp", "expm1", "exp2", "exp2m1", "exp10", "exp10m1", "log", "log2", "log10",
              "logp1", "log2p1", "log10p1", "hypot", "rSqrt", "compound", "rootn", "pown",
-             "pow", "powr")
+             "pow", "powr", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh")
     for owner in (D, DecimalContext, Rounding):
         for name in names:
             assert hasattr(owner, name), "%s.%s" % (owner.__name__, name)

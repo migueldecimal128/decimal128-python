@@ -611,6 +611,12 @@ UNARY_OP_TTE(rSqrt, d128_rSqrt_tte)
 BINARY_OP_TTE(hypot, d128_hypot_tte)
 BINARY_OP_TTE(pow, d128_pow_tte)
 BINARY_OP_TTE(powr, d128_powr_tte)
+UNARY_OP_TTE(sinh, d128_sinh_tte)
+UNARY_OP_TTE(cosh, d128_cosh_tte)
+UNARY_OP_TTE(tanh, d128_tanh_tte)
+UNARY_OP_TTE(asinh, d128_asinh_tte)
+UNARY_OP_TTE(acosh, d128_acosh_tte)
+UNARY_OP_TTE(atanh, d128_atanh_tte)
 
 /* Fused multiply-add: self.fma(y, z) = self*y + z, single rounding (ties-to-even),
  * mapping to ctx.fma(self, y, z). */
@@ -1023,6 +1029,12 @@ UNARY_RND(rSqrt, d128_rSqrt_rnd)
 BINARY_RND(hypot, d128_hypot_rnd)
 BINARY_RND(pow, d128_pow_rnd)
 BINARY_RND(powr, d128_powr_rnd)
+UNARY_RND(sinh, d128_sinh_rnd)
+UNARY_RND(cosh, d128_cosh_rnd)
+UNARY_RND(tanh, d128_tanh_rnd)
+UNARY_RND(asinh, d128_asinh_rnd)
+UNARY_RND(acosh, d128_acosh_rnd)
+UNARY_RND(atanh, d128_atanh_rnd)
 INTARG_RND(pown, d128_pown_rnd)
 INTARG_RND(rootn, d128_rootn_rnd)
 INTARG_RND(compound, d128_compound_rnd)
@@ -1247,6 +1259,21 @@ PyDoc_STRVAR(Decimal128_powr_doc,
     "This value raised to the decimal power `exponent`, defined as `exp(exponent * log(self))` "
     "(IEEE 754 `powr`), rounded ties-to-even. A negative base yields NaN (`INVALID_OPERATION`). "
     "Correctly rounded.");
+PyDoc_STRVAR(Decimal128_sinh_doc,
+    "The hyperbolic sine (`sinh x`), rounded ties-to-even (IEEE 754 `sinh`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_cosh_doc,
+    "The hyperbolic cosine (`cosh x`), rounded ties-to-even (IEEE 754 `cosh`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_tanh_doc,
+    "The hyperbolic tangent (`tanh x`), rounded ties-to-even (IEEE 754 `tanh`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_asinh_doc,
+    "The inverse hyperbolic sine (`asinh x`), rounded ties-to-even (IEEE 754 `asinh`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_acosh_doc,
+    "The inverse hyperbolic cosine (`acosh x`), rounded ties-to-even (IEEE 754 `acosh`). An argument below 1 "
+    "yields NaN (`INVALID_OPERATION`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_atanh_doc,
+    "The inverse hyperbolic tangent (`atanh x`), rounded ties-to-even (IEEE 754 `atanh`). An argument of "
+    "magnitude above 1 yields NaN (`INVALID_OPERATION`); +-1 yields an infinity (`DIVISION_BY_ZERO`). "
+    "Correctly rounded.");
 PyDoc_STRVAR(Decimal128_pown_doc,
     "This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754 `pown`). "
     "Correctly rounded.");
@@ -1410,6 +1437,24 @@ PyDoc_STRVAR(DecimalContext_pow_doc,
 PyDoc_STRVAR(DecimalContext_powr_doc,
     "`x^exponent` defined as `exp(exponent * log(x))` (IEEE 754 `powr`), flag-tracked. Correctly "
     "rounded in every rounding direction.");
+PyDoc_STRVAR(DecimalContext_sinh_doc,
+    "`sinh x` (IEEE 754 `sinh`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_cosh_doc,
+    "`cosh x` (IEEE 754 `cosh`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_tanh_doc,
+    "`tanh x` (IEEE 754 `tanh`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_asinh_doc,
+    "`asinh x` (IEEE 754 `asinh`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_acosh_doc,
+    "`acosh x` (IEEE 754 `acosh`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_atanh_doc,
+    "`atanh x` (IEEE 754 `atanh`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
 PyDoc_STRVAR(DecimalContext_pown_doc,
     "`x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded in every "
     "rounding direction.");
@@ -1673,6 +1718,12 @@ static PyMethodDef Decimal128_methods[] = {
     {"hypot", (PyCFunction)Decimal128_hypot, METH_O, Decimal128_hypot_doc},
     {"pow", (PyCFunction)Decimal128_pow, METH_O, Decimal128_pow_doc},
     {"powr", (PyCFunction)Decimal128_powr, METH_O, Decimal128_powr_doc},
+    {"sinh", (PyCFunction)Decimal128_sinh, METH_NOARGS, Decimal128_sinh_doc},
+    {"cosh", (PyCFunction)Decimal128_cosh, METH_NOARGS, Decimal128_cosh_doc},
+    {"tanh", (PyCFunction)Decimal128_tanh, METH_NOARGS, Decimal128_tanh_doc},
+    {"asinh", (PyCFunction)Decimal128_asinh, METH_NOARGS, Decimal128_asinh_doc},
+    {"acosh", (PyCFunction)Decimal128_acosh, METH_NOARGS, Decimal128_acosh_doc},
+    {"atanh", (PyCFunction)Decimal128_atanh, METH_NOARGS, Decimal128_atanh_doc},
     {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, Decimal128_pown_doc},
     {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, Decimal128_rootn_doc},
     {"compound", (PyCFunction)Decimal128_compound, METH_VARARGS, Decimal128_compound_doc},
@@ -2110,6 +2161,12 @@ CTX_UNOP(rSqrt, d128_rSqrt_ctx)
 CTX_BINOP(hypot, d128_hypot_ctx)
 CTX_BINOP(pow, d128_pow_ctx)
 CTX_BINOP(powr, d128_powr_ctx)
+CTX_UNOP(sinh, d128_sinh_ctx)
+CTX_UNOP(cosh, d128_cosh_ctx)
+CTX_UNOP(tanh, d128_tanh_ctx)
+CTX_UNOP(asinh, d128_asinh_ctx)
+CTX_UNOP(acosh, d128_acosh_ctx)
+CTX_UNOP(atanh, d128_atanh_ctx)
 
 static PyObject *DecimalContext_pown(DecimalContextObject *self, PyObject *args) {
     PyObject *a_obj, *n_obj;
@@ -2261,6 +2318,12 @@ static PyMethodDef DecimalContext_methods[] = {
     {"hypot", (PyCFunction)DecimalContext_hypot, METH_VARARGS, DecimalContext_hypot_doc},
     {"pow", (PyCFunction)DecimalContext_pow, METH_VARARGS, DecimalContext_pow_doc},
     {"powr", (PyCFunction)DecimalContext_powr, METH_VARARGS, DecimalContext_powr_doc},
+    {"sinh", (PyCFunction)DecimalContext_sinh, METH_VARARGS, DecimalContext_sinh_doc},
+    {"cosh", (PyCFunction)DecimalContext_cosh, METH_VARARGS, DecimalContext_cosh_doc},
+    {"tanh", (PyCFunction)DecimalContext_tanh, METH_VARARGS, DecimalContext_tanh_doc},
+    {"asinh", (PyCFunction)DecimalContext_asinh, METH_VARARGS, DecimalContext_asinh_doc},
+    {"acosh", (PyCFunction)DecimalContext_acosh, METH_VARARGS, DecimalContext_acosh_doc},
+    {"atanh", (PyCFunction)DecimalContext_atanh, METH_VARARGS, DecimalContext_atanh_doc},
     {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, DecimalContext_pown_doc},
     {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, DecimalContext_rootn_doc},
     {"compound", (PyCFunction)DecimalContext_compound, METH_VARARGS, DecimalContext_compound_doc},
@@ -2676,6 +2739,12 @@ static PyMethodDef module_methods[] = {
     {"_hypot_rnd", _hypot_rnd, METH_VARARGS, NULL},
     {"_pow_rnd", _pow_rnd, METH_VARARGS, NULL},
     {"_powr_rnd", _powr_rnd, METH_VARARGS, NULL},
+    {"_sinh_rnd", _sinh_rnd, METH_VARARGS, NULL},
+    {"_cosh_rnd", _cosh_rnd, METH_VARARGS, NULL},
+    {"_tanh_rnd", _tanh_rnd, METH_VARARGS, NULL},
+    {"_asinh_rnd", _asinh_rnd, METH_VARARGS, NULL},
+    {"_acosh_rnd", _acosh_rnd, METH_VARARGS, NULL},
+    {"_atanh_rnd", _atanh_rnd, METH_VARARGS, NULL},
     {"_pown_rnd", _pown_rnd, METH_VARARGS, NULL},
     {"_rootn_rnd", _rootn_rnd, METH_VARARGS, NULL},
     {"_compound_rnd", _compound_rnd, METH_VARARGS, NULL},
