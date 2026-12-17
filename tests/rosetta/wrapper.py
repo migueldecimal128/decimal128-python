@@ -394,6 +394,34 @@ def _plan(case, ctx):
         return un_rnd(ctx.acosh, rnd.acosh)
     if op == "atanh":
         return un_rnd(ctx.atanh, rnd.atanh)
+    if op == "sinPi":
+        return un_rnd(ctx.sinPi, rnd.sinPi)
+    if op == "cosPi":
+        return un_rnd(ctx.cosPi, rnd.cosPi)
+    if op == "tanPi":
+        return un_rnd(ctx.tanPi, rnd.tanPi)
+    if op == "sin":
+        return un_rnd(ctx.sin, rnd.sin)
+    if op == "cos":
+        return un_rnd(ctx.cos, rnd.cos)
+    if op == "tan":
+        return un_rnd(ctx.tan, rnd.tan)
+    if op == "asin":
+        return un_rnd(ctx.asin, rnd.asin)
+    if op == "acos":
+        return un_rnd(ctx.acos, rnd.acos)
+    if op == "atan":
+        return un_rnd(ctx.atan, rnd.atan)
+    if op == "atan2":
+        return binop_rnd(ctx.atan2, rnd.atan2)
+    if op == "asinPi":
+        return un_rnd(ctx.asinPi, rnd.asinPi)
+    if op == "acosPi":
+        return un_rnd(ctx.acosPi, rnd.acosPi)
+    if op == "atanPi":
+        return un_rnd(ctx.atanPi, rnd.atanPi)
+    if op == "atan2Pi":
+        return binop_rnd(ctx.atan2Pi, rnd.atan2Pi)
     if op == "pown":
         return int_rnd(ctx.pown, rnd.pown)
     if op == "rootn":

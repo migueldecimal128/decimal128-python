@@ -82,6 +82,51 @@ def test_hyperbolic_domain():
         DecimalContext().atanh(D("1"))
 
 
+def test_trig():
+    assert D("0").sin() == D("0")
+    assert D("0").cos() == D("1")
+    assert D("0").tan() == D("0")
+    assert D("0.5").sin() == D("0.4794255386042030002732879352155714")  # correctly rounded
+    assert D("0.5").cos() == D("0.8775825618903727161162815826038297")
+    assert D("0.5").tan() == D("0.5463024898437905132551794657802854")
+    assert D("-0.5").sin() == -D("0.5").sin()
+    assert D("-0.5").cos() == D("0.5").cos()
+    assert D("0.5").sinPi() == D("1")
+    assert D("0.5").cosPi() == D("0")
+    assert D("1").cosPi() == D("-1")
+    assert D("0.25").tanPi() == D("1")
+    assert D("0.5").asin() == D("0.5235987755982988730771072305465838")
+    assert D("0.5").acos() == D("1.047197551196597746154214461093168")
+    assert D("0.5").atan() == D("0.4636476090008061162142562314612144")
+    assert D("0.5").asinPi() == D("0.1666666666666666666666666666666667")
+    assert D("0.5").acosPi() == D("0.3333333333333333333333333333333333")
+    assert D("1").atanPi() == D("0.25")
+    assert D("-1").acosPi() == D("1")
+
+
+def test_atan2_takes_y_first():
+    from decimal128 import Rounding
+    assert D("1").atan2(D("-1")) == D("2.356194490192344928846982537459627")  # atan2(y=1, x=-1)
+    assert D("1").atan2Pi(D("-1")) == D("0.75")
+    assert DecimalContext().atan2Pi(D("-1"), D("1")) == D("-0.25")
+    assert Rounding.TIES_TO_EVEN.atan2Pi(D("1"), D("-1")) == D("0.75")
+
+
+def test_trig_domain():
+    assert D("Infinity").sin().is_nan
+    assert D("-Infinity").cosPi().is_nan
+    assert D("2").asin().is_nan
+    assert D("-2").acosPi().is_nan
+    assert D("0.5").tanPi() == D("Infinity")
+    assert D("-0.5").tanPi() == D("-Infinity")
+    with pytest.raises(m.InvalidOperation):
+        DecimalContext().tan(D("Infinity"))
+    with pytest.raises(m.InvalidOperation):
+        DecimalContext().acos(D("2"))
+    with pytest.raises(m.DivisionByZero):
+        DecimalContext().tanPi(D("0.5"))
+
+
 def test_rootn_compound():
     assert D("8").rootn(3) == D("2")
     assert D("2").rootn(-1) == D("0.5")
@@ -103,7 +148,7 @@ def test_fma_bare():
 
 def test_rounding_math_matches_context():
     from decimal128 import Rounding
-    two, three, ten, half = D("2"), D("3"), D("10"), D("0.5")
+    two, three, ten, half, x3 = D("2"), D("3"), D("10"), D("0.5"), D("0.3")
     for r in Rounding:  # the five IEEE 754 directions and the two GDAS modes
         ctx = DecimalContext(rounding=r)
         assert r.square_root(two).to_bid128() == ctx.square_root(two).to_bid128()
@@ -124,6 +169,20 @@ def test_rounding_math_matches_context():
         assert r.asinh(half).to_bid128() == ctx.asinh(half).to_bid128()
         assert r.acosh(two).to_bid128() == ctx.acosh(two).to_bid128()
         assert r.atanh(half).to_bid128() == ctx.atanh(half).to_bid128()
+        assert r.sinPi(x3).to_bid128() == ctx.sinPi(x3).to_bid128()
+        assert r.cosPi(x3).to_bid128() == ctx.cosPi(x3).to_bid128()
+        assert r.tanPi(x3).to_bid128() == ctx.tanPi(x3).to_bid128()
+        assert r.sin(x3).to_bid128() == ctx.sin(x3).to_bid128()
+        assert r.cos(x3).to_bid128() == ctx.cos(x3).to_bid128()
+        assert r.tan(x3).to_bid128() == ctx.tan(x3).to_bid128()
+        assert r.asin(x3).to_bid128() == ctx.asin(x3).to_bid128()
+        assert r.acos(x3).to_bid128() == ctx.acos(x3).to_bid128()
+        assert r.atan(x3).to_bid128() == ctx.atan(x3).to_bid128()
+        assert r.atan2(x3, two).to_bid128() == ctx.atan2(x3, two).to_bid128()
+        assert r.asinPi(x3).to_bid128() == ctx.asinPi(x3).to_bid128()
+        assert r.acosPi(x3).to_bid128() == ctx.acosPi(x3).to_bid128()
+        assert r.atanPi(x3).to_bid128() == ctx.atanPi(x3).to_bid128()
+        assert r.atan2Pi(x3, two).to_bid128() == ctx.atan2Pi(x3, two).to_bid128()
         assert r.fma(two, three, half).to_bid128() == ctx.fma(two, three, half).to_bid128()
         assert r.pow(two, half).to_bid128() == ctx.pow(two, half).to_bid128()
         assert r.pown(two, 10).to_bid128() == ctx.pown(two, 10).to_bid128()
@@ -227,6 +286,20 @@ def test_context_math_matches_bare():
     assert ctx.asinh(D("0.5")) == D("0.5").asinh()
     assert ctx.acosh(D("3")) == D("3").acosh()
     assert ctx.atanh(D("0.5")) == D("0.5").atanh()
+    assert ctx.sinPi(D("0.3")) == D("0.3").sinPi()
+    assert ctx.cosPi(D("0.3")) == D("0.3").cosPi()
+    assert ctx.tanPi(D("0.3")) == D("0.3").tanPi()
+    assert ctx.sin(D("0.3")) == D("0.3").sin()
+    assert ctx.cos(D("0.3")) == D("0.3").cos()
+    assert ctx.tan(D("0.3")) == D("0.3").tan()
+    assert ctx.asin(D("0.3")) == D("0.3").asin()
+    assert ctx.acos(D("0.3")) == D("0.3").acos()
+    assert ctx.atan(D("0.3")) == D("0.3").atan()
+    assert ctx.atan2(D("0.3"), D("2")) == D("0.3").atan2(D("2"))
+    assert ctx.asinPi(D("0.3")) == D("0.3").asinPi()
+    assert ctx.acosPi(D("0.3")) == D("0.3").acosPi()
+    assert ctx.atanPi(D("0.3")) == D("0.3").atanPi()
+    assert ctx.atan2Pi(D("0.3"), D("2")) == D("0.3").atan2Pi(D("2"))
     assert ctx.log10(D("1000")) == D("3")
     assert ctx.pow(D("2"), D("10")) == D("1024")
     assert ctx.pown(D("3"), 4) == D("81")
@@ -258,7 +331,9 @@ def test_table_9_1_names():
     from decimal128 import Rounding
     names = ("exp", "expm1", "exp2", "exp2m1", "exp10", "exp10m1", "log", "log2", "log10",
              "logp1", "log2p1", "log10p1", "hypot", "rSqrt", "compound", "rootn", "pown",
-             "pow", "powr", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh")
+             "pow", "powr", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "sin", "cos",
+             "tan", "sinPi", "cosPi", "tanPi", "asin", "acos", "atan", "atan2", "asinPi",
+             "acosPi", "atanPi", "atan2Pi")
     for owner in (D, DecimalContext, Rounding):
         for name in names:
             assert hasattr(owner, name), "%s.%s" % (owner.__name__, name)

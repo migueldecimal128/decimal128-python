@@ -617,6 +617,20 @@ UNARY_OP_TTE(tanh, d128_tanh_tte)
 UNARY_OP_TTE(asinh, d128_asinh_tte)
 UNARY_OP_TTE(acosh, d128_acosh_tte)
 UNARY_OP_TTE(atanh, d128_atanh_tte)
+UNARY_OP_TTE(sinPi, d128_sinPi_tte)
+UNARY_OP_TTE(cosPi, d128_cosPi_tte)
+UNARY_OP_TTE(tanPi, d128_tanPi_tte)
+UNARY_OP_TTE(sin, d128_sin_tte)
+UNARY_OP_TTE(cos, d128_cos_tte)
+UNARY_OP_TTE(tan, d128_tan_tte)
+UNARY_OP_TTE(asin, d128_asin_tte)
+UNARY_OP_TTE(acos, d128_acos_tte)
+UNARY_OP_TTE(atan, d128_atan_tte)
+BINARY_OP_TTE(atan2, d128_atan2_tte)
+UNARY_OP_TTE(asinPi, d128_asinPi_tte)
+UNARY_OP_TTE(acosPi, d128_acosPi_tte)
+UNARY_OP_TTE(atanPi, d128_atanPi_tte)
+BINARY_OP_TTE(atan2Pi, d128_atan2Pi_tte)
 
 /* Fused multiply-add: self.fma(y, z) = self*y + z, single rounding (ties-to-even),
  * mapping to ctx.fma(self, y, z). */
@@ -1035,6 +1049,20 @@ UNARY_RND(tanh, d128_tanh_rnd)
 UNARY_RND(asinh, d128_asinh_rnd)
 UNARY_RND(acosh, d128_acosh_rnd)
 UNARY_RND(atanh, d128_atanh_rnd)
+UNARY_RND(sinPi, d128_sinPi_rnd)
+UNARY_RND(cosPi, d128_cosPi_rnd)
+UNARY_RND(tanPi, d128_tanPi_rnd)
+UNARY_RND(sin, d128_sin_rnd)
+UNARY_RND(cos, d128_cos_rnd)
+UNARY_RND(tan, d128_tan_rnd)
+UNARY_RND(asin, d128_asin_rnd)
+UNARY_RND(acos, d128_acos_rnd)
+UNARY_RND(atan, d128_atan_rnd)
+BINARY_RND(atan2, d128_atan2_rnd)
+UNARY_RND(asinPi, d128_asinPi_rnd)
+UNARY_RND(acosPi, d128_acosPi_rnd)
+UNARY_RND(atanPi, d128_atanPi_rnd)
+BINARY_RND(atan2Pi, d128_atan2Pi_rnd)
 INTARG_RND(pown, d128_pown_rnd)
 INTARG_RND(rootn, d128_rootn_rnd)
 INTARG_RND(compound, d128_compound_rnd)
@@ -1274,6 +1302,53 @@ PyDoc_STRVAR(Decimal128_atanh_doc,
     "The inverse hyperbolic tangent (`atanh x`), rounded ties-to-even (IEEE 754 `atanh`). An argument of "
     "magnitude above 1 yields NaN (`INVALID_OPERATION`); +-1 yields an infinity (`DIVISION_BY_ZERO`). "
     "Correctly rounded.");
+PyDoc_STRVAR(Decimal128_sinPi_doc,
+    "The sine of pi times this value (`sin(pi x)`, x in half-revolutions), rounded ties-to-even "
+    "(IEEE 754 `sinPi`). An infinite argument yields NaN (`INVALID_OPERATION`). Correctly "
+    "rounded.");
+PyDoc_STRVAR(Decimal128_cosPi_doc,
+    "The cosine of pi times this value (`cos(pi x)`, x in half-revolutions), rounded ties-to-even "
+    "(IEEE 754 `cosPi`). An infinite argument yields NaN (`INVALID_OPERATION`). Correctly "
+    "rounded.");
+PyDoc_STRVAR(Decimal128_tanPi_doc,
+    "The tangent of pi times this value (`tan(pi x)`, x in half-revolutions), rounded "
+    "ties-to-even (IEEE 754 `tanPi`). An infinite argument yields NaN (`INVALID_OPERATION`). An "
+    "odd multiple of 1/2 yields an infinity (`DIVISION_BY_ZERO`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_sin_doc,
+    "The sine (`sin x`, x in radians), rounded ties-to-even (IEEE 754 `sin`). An infinite "
+    "argument yields NaN (`INVALID_OPERATION`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_cos_doc,
+    "The cosine (`cos x`, x in radians), rounded ties-to-even (IEEE 754 `cos`). An infinite "
+    "argument yields NaN (`INVALID_OPERATION`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_tan_doc,
+    "The tangent (`tan x`, x in radians), rounded ties-to-even (IEEE 754 `tan`). An infinite "
+    "argument yields NaN (`INVALID_OPERATION`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_asin_doc,
+    "The inverse sine in radians (`asin x`), rounded ties-to-even (IEEE 754 `asin`). An argument "
+    "of magnitude above 1 yields NaN (`INVALID_OPERATION`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_acos_doc,
+    "The inverse cosine in radians (`acos x`), rounded ties-to-even (IEEE 754 `acos`). An "
+    "argument of magnitude above 1 yields NaN (`INVALID_OPERATION`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_atan_doc,
+    "The inverse tangent in radians (`atan x`), rounded ties-to-even (IEEE 754 `atan`). Correctly "
+    "rounded.");
+PyDoc_STRVAR(Decimal128_atan2_doc,
+    "The angle in radians of the point (`x`, self) (`atan2(self, x)`, IEEE 754 `atan2` with this "
+    "value as y), rounded ties-to-even. Correctly rounded.");
+PyDoc_STRVAR(Decimal128_asinPi_doc,
+    "The inverse sine in half-revolutions (`asin(x) / pi`), rounded ties-to-even (IEEE 754 "
+    "`asinPi`). An argument of magnitude above 1 yields NaN (`INVALID_OPERATION`). Correctly "
+    "rounded.");
+PyDoc_STRVAR(Decimal128_acosPi_doc,
+    "The inverse cosine in half-revolutions (`acos(x) / pi`), rounded ties-to-even (IEEE 754 "
+    "`acosPi`). An argument of magnitude above 1 yields NaN (`INVALID_OPERATION`). Correctly "
+    "rounded.");
+PyDoc_STRVAR(Decimal128_atanPi_doc,
+    "The inverse tangent in half-revolutions (`atan(x) / pi`), rounded ties-to-even (IEEE 754 "
+    "`atanPi`). Correctly rounded.");
+PyDoc_STRVAR(Decimal128_atan2Pi_doc,
+    "The angle in half-revolutions of the point (`x`, self) (`atan2(self, x) / pi`, IEEE 754 "
+    "`atan2Pi` with this value as y), rounded ties-to-even. Correctly rounded.");
 PyDoc_STRVAR(Decimal128_pown_doc,
     "This value raised to the integer power `n` (`self^n`), rounded ties-to-even (IEEE 754 `pown`). "
     "Correctly rounded.");
@@ -1455,6 +1530,48 @@ PyDoc_STRVAR(DecimalContext_acosh_doc,
 PyDoc_STRVAR(DecimalContext_atanh_doc,
     "`atanh x` (IEEE 754 `atanh`), flag-tracked through this context. Correctly rounded in "
     "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_sinPi_doc,
+    "`sin(pi x)` (IEEE 754 `sinPi`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_cosPi_doc,
+    "`cos(pi x)` (IEEE 754 `cosPi`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_tanPi_doc,
+    "`tan(pi x)` (IEEE 754 `tanPi`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_sin_doc,
+    "`sin x` (IEEE 754 `sin`), flag-tracked through this context. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_cos_doc,
+    "`cos x` (IEEE 754 `cos`), flag-tracked through this context. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_tan_doc,
+    "`tan x` (IEEE 754 `tan`), flag-tracked through this context. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_asin_doc,
+    "`asin x` (IEEE 754 `asin`), flag-tracked through this context. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_acos_doc,
+    "`acos x` (IEEE 754 `acos`), flag-tracked through this context. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_atan_doc,
+    "`atan x` (IEEE 754 `atan`), flag-tracked through this context. Correctly rounded in every "
+    "rounding direction.");
+PyDoc_STRVAR(DecimalContext_atan2_doc,
+    "`atan2(y, x)` (IEEE 754 `atan2`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_asinPi_doc,
+    "`asin(x) / pi` (IEEE 754 `asinPi`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_acosPi_doc,
+    "`acos(x) / pi` (IEEE 754 `acosPi`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_atanPi_doc,
+    "`atan(x) / pi` (IEEE 754 `atanPi`), flag-tracked through this context. Correctly rounded in "
+    "every rounding direction.");
+PyDoc_STRVAR(DecimalContext_atan2Pi_doc,
+    "`atan2(y, x) / pi` (IEEE 754 `atan2Pi`), flag-tracked through this context. Correctly "
+    "rounded in every rounding direction.");
 PyDoc_STRVAR(DecimalContext_pown_doc,
     "`x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded in every "
     "rounding direction.");
@@ -1724,6 +1841,20 @@ static PyMethodDef Decimal128_methods[] = {
     {"asinh", (PyCFunction)Decimal128_asinh, METH_NOARGS, Decimal128_asinh_doc},
     {"acosh", (PyCFunction)Decimal128_acosh, METH_NOARGS, Decimal128_acosh_doc},
     {"atanh", (PyCFunction)Decimal128_atanh, METH_NOARGS, Decimal128_atanh_doc},
+    {"sinPi", (PyCFunction)Decimal128_sinPi, METH_NOARGS, Decimal128_sinPi_doc},
+    {"cosPi", (PyCFunction)Decimal128_cosPi, METH_NOARGS, Decimal128_cosPi_doc},
+    {"tanPi", (PyCFunction)Decimal128_tanPi, METH_NOARGS, Decimal128_tanPi_doc},
+    {"sin", (PyCFunction)Decimal128_sin, METH_NOARGS, Decimal128_sin_doc},
+    {"cos", (PyCFunction)Decimal128_cos, METH_NOARGS, Decimal128_cos_doc},
+    {"tan", (PyCFunction)Decimal128_tan, METH_NOARGS, Decimal128_tan_doc},
+    {"asin", (PyCFunction)Decimal128_asin, METH_NOARGS, Decimal128_asin_doc},
+    {"acos", (PyCFunction)Decimal128_acos, METH_NOARGS, Decimal128_acos_doc},
+    {"atan", (PyCFunction)Decimal128_atan, METH_NOARGS, Decimal128_atan_doc},
+    {"atan2", (PyCFunction)Decimal128_atan2, METH_O, Decimal128_atan2_doc},
+    {"asinPi", (PyCFunction)Decimal128_asinPi, METH_NOARGS, Decimal128_asinPi_doc},
+    {"acosPi", (PyCFunction)Decimal128_acosPi, METH_NOARGS, Decimal128_acosPi_doc},
+    {"atanPi", (PyCFunction)Decimal128_atanPi, METH_NOARGS, Decimal128_atanPi_doc},
+    {"atan2Pi", (PyCFunction)Decimal128_atan2Pi, METH_O, Decimal128_atan2Pi_doc},
     {"pown", (PyCFunction)Decimal128_pown, METH_VARARGS, Decimal128_pown_doc},
     {"rootn", (PyCFunction)Decimal128_rootn, METH_VARARGS, Decimal128_rootn_doc},
     {"compound", (PyCFunction)Decimal128_compound, METH_VARARGS, Decimal128_compound_doc},
@@ -2167,6 +2298,20 @@ CTX_UNOP(tanh, d128_tanh_ctx)
 CTX_UNOP(asinh, d128_asinh_ctx)
 CTX_UNOP(acosh, d128_acosh_ctx)
 CTX_UNOP(atanh, d128_atanh_ctx)
+CTX_UNOP(sinPi, d128_sinPi_ctx)
+CTX_UNOP(cosPi, d128_cosPi_ctx)
+CTX_UNOP(tanPi, d128_tanPi_ctx)
+CTX_UNOP(sin, d128_sin_ctx)
+CTX_UNOP(cos, d128_cos_ctx)
+CTX_UNOP(tan, d128_tan_ctx)
+CTX_UNOP(asin, d128_asin_ctx)
+CTX_UNOP(acos, d128_acos_ctx)
+CTX_UNOP(atan, d128_atan_ctx)
+CTX_BINOP(atan2, d128_atan2_ctx)
+CTX_UNOP(asinPi, d128_asinPi_ctx)
+CTX_UNOP(acosPi, d128_acosPi_ctx)
+CTX_UNOP(atanPi, d128_atanPi_ctx)
+CTX_BINOP(atan2Pi, d128_atan2Pi_ctx)
 
 static PyObject *DecimalContext_pown(DecimalContextObject *self, PyObject *args) {
     PyObject *a_obj, *n_obj;
@@ -2324,6 +2469,20 @@ static PyMethodDef DecimalContext_methods[] = {
     {"asinh", (PyCFunction)DecimalContext_asinh, METH_VARARGS, DecimalContext_asinh_doc},
     {"acosh", (PyCFunction)DecimalContext_acosh, METH_VARARGS, DecimalContext_acosh_doc},
     {"atanh", (PyCFunction)DecimalContext_atanh, METH_VARARGS, DecimalContext_atanh_doc},
+    {"sinPi", (PyCFunction)DecimalContext_sinPi, METH_VARARGS, DecimalContext_sinPi_doc},
+    {"cosPi", (PyCFunction)DecimalContext_cosPi, METH_VARARGS, DecimalContext_cosPi_doc},
+    {"tanPi", (PyCFunction)DecimalContext_tanPi, METH_VARARGS, DecimalContext_tanPi_doc},
+    {"sin", (PyCFunction)DecimalContext_sin, METH_VARARGS, DecimalContext_sin_doc},
+    {"cos", (PyCFunction)DecimalContext_cos, METH_VARARGS, DecimalContext_cos_doc},
+    {"tan", (PyCFunction)DecimalContext_tan, METH_VARARGS, DecimalContext_tan_doc},
+    {"asin", (PyCFunction)DecimalContext_asin, METH_VARARGS, DecimalContext_asin_doc},
+    {"acos", (PyCFunction)DecimalContext_acos, METH_VARARGS, DecimalContext_acos_doc},
+    {"atan", (PyCFunction)DecimalContext_atan, METH_VARARGS, DecimalContext_atan_doc},
+    {"atan2", (PyCFunction)DecimalContext_atan2, METH_VARARGS, DecimalContext_atan2_doc},
+    {"asinPi", (PyCFunction)DecimalContext_asinPi, METH_VARARGS, DecimalContext_asinPi_doc},
+    {"acosPi", (PyCFunction)DecimalContext_acosPi, METH_VARARGS, DecimalContext_acosPi_doc},
+    {"atanPi", (PyCFunction)DecimalContext_atanPi, METH_VARARGS, DecimalContext_atanPi_doc},
+    {"atan2Pi", (PyCFunction)DecimalContext_atan2Pi, METH_VARARGS, DecimalContext_atan2Pi_doc},
     {"pown", (PyCFunction)DecimalContext_pown, METH_VARARGS, DecimalContext_pown_doc},
     {"rootn", (PyCFunction)DecimalContext_rootn, METH_VARARGS, DecimalContext_rootn_doc},
     {"compound", (PyCFunction)DecimalContext_compound, METH_VARARGS, DecimalContext_compound_doc},
@@ -2745,6 +2904,20 @@ static PyMethodDef module_methods[] = {
     {"_asinh_rnd", _asinh_rnd, METH_VARARGS, NULL},
     {"_acosh_rnd", _acosh_rnd, METH_VARARGS, NULL},
     {"_atanh_rnd", _atanh_rnd, METH_VARARGS, NULL},
+    {"_sinPi_rnd", _sinPi_rnd, METH_VARARGS, NULL},
+    {"_cosPi_rnd", _cosPi_rnd, METH_VARARGS, NULL},
+    {"_tanPi_rnd", _tanPi_rnd, METH_VARARGS, NULL},
+    {"_sin_rnd", _sin_rnd, METH_VARARGS, NULL},
+    {"_cos_rnd", _cos_rnd, METH_VARARGS, NULL},
+    {"_tan_rnd", _tan_rnd, METH_VARARGS, NULL},
+    {"_asin_rnd", _asin_rnd, METH_VARARGS, NULL},
+    {"_acos_rnd", _acos_rnd, METH_VARARGS, NULL},
+    {"_atan_rnd", _atan_rnd, METH_VARARGS, NULL},
+    {"_atan2_rnd", _atan2_rnd, METH_VARARGS, NULL},
+    {"_asinPi_rnd", _asinPi_rnd, METH_VARARGS, NULL},
+    {"_acosPi_rnd", _acosPi_rnd, METH_VARARGS, NULL},
+    {"_atanPi_rnd", _atanPi_rnd, METH_VARARGS, NULL},
+    {"_atan2Pi_rnd", _atan2Pi_rnd, METH_VARARGS, NULL},
     {"_pown_rnd", _pown_rnd, METH_VARARGS, NULL},
     {"_rootn_rnd", _rootn_rnd, METH_VARARGS, NULL},
     {"_compound_rnd", _compound_rnd, METH_VARARGS, NULL},

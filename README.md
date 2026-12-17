@@ -50,7 +50,9 @@ min/max, `next_up`/`next_down`, integer conversion, the §9.2 elementary
 functions under their IEEE 754-2019 Table 9.1 names (`exp`, `expm1`, `exp2`,
 `exp2m1`, `exp10`, `exp10m1`, `log`, `log2`, `log10`, `logp1`, `log2p1`,
 `log10p1`, `hypot`, `rSqrt`, `compound`, `rootn`, `pown`, `pow`, `powr`,
-`sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`),
+`sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `sin`, `cos`, `tan`,
+`sinPi`, `cosPi`, `tanPi`, `asin`, `acos`, `atan`, `atan2`, `asinPi`,
+`acosPi`, `atanPi`, `atan2Pi`; `atan2` and `atan2Pi` take `(y, x)`),
 BID/DPD interchange, and a `Finance` namespace. The rounding/context forms of arithmetic are receiver methods on
 `Rounding` / `DecimalContext` (§11 modifier-as-receiver).
 

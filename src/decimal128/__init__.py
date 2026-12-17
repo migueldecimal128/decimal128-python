@@ -227,6 +227,78 @@ def _Rounding_atanh(self, a):
     from ._decimal128 import _atanh_rnd
     return _atanh_rnd(a, self.value)
 
+def _Rounding_sinPi(self, a):
+    """`sin(pi x)` (IEEE 754 `sinPi`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _sinPi_rnd
+    return _sinPi_rnd(a, self.value)
+
+def _Rounding_cosPi(self, a):
+    """`cos(pi x)` (IEEE 754 `cosPi`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _cosPi_rnd
+    return _cosPi_rnd(a, self.value)
+
+def _Rounding_tanPi(self, a):
+    """`tan(pi x)` (IEEE 754 `tanPi`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _tanPi_rnd
+    return _tanPi_rnd(a, self.value)
+
+def _Rounding_sin(self, a):
+    """`sin x` (IEEE 754 `sin`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _sin_rnd
+    return _sin_rnd(a, self.value)
+
+def _Rounding_cos(self, a):
+    """`cos x` (IEEE 754 `cos`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _cos_rnd
+    return _cos_rnd(a, self.value)
+
+def _Rounding_tan(self, a):
+    """`tan x` (IEEE 754 `tan`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _tan_rnd
+    return _tan_rnd(a, self.value)
+
+def _Rounding_asin(self, a):
+    """`asin x` (IEEE 754 `asin`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _asin_rnd
+    return _asin_rnd(a, self.value)
+
+def _Rounding_acos(self, a):
+    """`acos x` (IEEE 754 `acos`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _acos_rnd
+    return _acos_rnd(a, self.value)
+
+def _Rounding_atan(self, a):
+    """`atan x` (IEEE 754 `atan`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _atan_rnd
+    return _atan_rnd(a, self.value)
+
+def _Rounding_atan2(self, y, x):
+    """`atan2(y, x)` (IEEE 754 `atan2`, y first), rounded in this direction. Correctly
+    rounded."""
+    from ._decimal128 import _atan2_rnd
+    return _atan2_rnd(y, x, self.value)
+
+def _Rounding_asinPi(self, a):
+    """`asin(x) / pi` (IEEE 754 `asinPi`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _asinPi_rnd
+    return _asinPi_rnd(a, self.value)
+
+def _Rounding_acosPi(self, a):
+    """`acos(x) / pi` (IEEE 754 `acosPi`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _acosPi_rnd
+    return _acosPi_rnd(a, self.value)
+
+def _Rounding_atanPi(self, a):
+    """`atan(x) / pi` (IEEE 754 `atanPi`), rounded in this direction. Correctly rounded."""
+    from ._decimal128 import _atanPi_rnd
+    return _atanPi_rnd(a, self.value)
+
+def _Rounding_atan2Pi(self, y, x):
+    """`atan2(y, x) / pi` (IEEE 754 `atan2Pi`, y first), rounded in this direction. Correctly
+    rounded."""
+    from ._decimal128 import _atan2Pi_rnd
+    return _atan2Pi_rnd(y, x, self.value)
+
 def _Rounding_pown(self, a, n):
     """`x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly
     rounded."""
@@ -277,6 +349,20 @@ Rounding.tanh = _Rounding_tanh
 Rounding.asinh = _Rounding_asinh
 Rounding.acosh = _Rounding_acosh
 Rounding.atanh = _Rounding_atanh
+Rounding.sinPi = _Rounding_sinPi
+Rounding.cosPi = _Rounding_cosPi
+Rounding.tanPi = _Rounding_tanPi
+Rounding.sin = _Rounding_sin
+Rounding.cos = _Rounding_cos
+Rounding.tan = _Rounding_tan
+Rounding.asin = _Rounding_asin
+Rounding.acos = _Rounding_acos
+Rounding.atan = _Rounding_atan
+Rounding.atan2 = _Rounding_atan2
+Rounding.asinPi = _Rounding_asinPi
+Rounding.acosPi = _Rounding_acosPi
+Rounding.atanPi = _Rounding_atanPi
+Rounding.atan2Pi = _Rounding_atan2Pi
 Rounding.pown = _Rounding_pown
 Rounding.rootn = _Rounding_rootn
 Rounding.compound = _Rounding_compound
