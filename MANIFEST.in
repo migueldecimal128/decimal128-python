@@ -11,11 +11,10 @@ include src/decimal128/_decimal128.c
 # The vendored decimal128-c engine: only core/ + primitive/ sources + headers.
 include vendor/decimal128-c/LICENSE
 recursive-include vendor/decimal128-c/core/src *.c
-recursive-include vendor/decimal128-c/core/src *.h
+recursive-include vendor/decimal128-c/core/src *.h *.inc
 recursive-include vendor/decimal128-c/core/include *.h
 recursive-include vendor/decimal128-c/primitive/src *.c
 recursive-include vendor/decimal128-c/primitive/include *.h
 
-# Keep the generated C and any build droppings out of the sdist.
+# Keep build droppings out of the sdist.
 global-exclude *.so *.pyc
-exclude src/decimal128/_decimal128.c
