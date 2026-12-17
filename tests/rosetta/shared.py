@@ -49,6 +49,7 @@ CANONICAL = {
     "d128_divideInteger_ctx": "divideint",
     "d128_divide_ctx": "divide",
     "d128_exp10_ctx": "exp10",
+    "d128_exp2_ctx": "exp2",
     "d128_exp_ctx": "exp",
     "d128_expm1_ctx": "expm1",
     "d128_fma_ctx": "fma",
@@ -57,6 +58,7 @@ CANONICAL = {
     # the arm composes it from fma (CairoVectorsWorkOrder.md C-4, D-1).
     "d128_fromInt64": "from_int64",
     "d128_fromUInt64": "from_uint64",
+    "d128_hypot_ctx": "hypot",
     "d128_ieeeClass": "ieeeclass",
     "d128_isEqual_ctx": "isequal",
     "d128_isFinite": "isfinite",
@@ -87,6 +89,7 @@ CANONICAL = {
     "d128_isUnordered_ctx": "isunordered",
     "d128_isZero": "iszero",
     "d128_log10_ctx": "log10",
+    "d128_log2_ctx": "log2",
     "d128_logB_ctxnull": "logb",
     "d128_log_ctx": "log",
     "d128_logp1_ctx": "logp1",
