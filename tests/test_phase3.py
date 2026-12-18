@@ -199,6 +199,13 @@ def test_to_string_styles():
     assert v.to_string(DecimalStyle.AUTOMATIC) == "1.23E+5"
     assert v.to_string(DecimalStyle.ENGINEERING) == "123E+3"
     assert v.to_string(DecimalStyle.COEFFICIENT_EXPONENT) == "123E+3"
+    assert v.to_string(DecimalStyle.INTEL_LIBBID) == "+123E+3"
+    assert D("1500").to_string(DecimalStyle.INTEL_LIBBID) == "+1500E+0"
+    assert D("-0.050").to_string(DecimalStyle.INTEL_LIBBID) == "-50E-3"
+    assert D("0.0").to_string(DecimalStyle.INTEL_LIBBID) == "+0E-1"
+    assert D("-Infinity").to_string(DecimalStyle.INTEL_LIBBID) == "-Inf"
+    assert D("NaN12").to_string(DecimalStyle.INTEL_LIBBID) == "+NaN"  # no payload
+    assert D("-sNaN").to_string(DecimalStyle.INTEL_LIBBID) == "-SNaN"
     assert v.to_string() == "1.23E+5"  # default = automatic
 
 

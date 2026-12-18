@@ -1734,6 +1734,10 @@ static const EnumMember DecimalStyle_members[] = {
         "GDAS \"to-engineering-string\": exponent constrained to a multiple of 3."},
     {"COEFFICIENT_EXPONENT", 3,
         "Raw cohort form, `coefficient * 10^qExp` -- preserves exact internal state."},
+    {"INTEL_LIBBID", 4,
+        "The text of Intel libbid's `bid128_to_string`: the coefficient and qExp form with a sign "
+        "always (`+123E-2`, `-0E+0`), and `+Inf`, `-Inf`, `+NaN`, `-NaN`, `+SNaN`, `-SNaN` with no "
+        "NaN payload."},
     {NULL, 0, NULL}
 };
 

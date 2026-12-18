@@ -41,7 +41,7 @@ _TO_INTEGER_DIRECTION = {
     "to_uint64_floor": Rounding.TOWARD_NEGATIVE, "to_uint64_xfloor": Rounding.TOWARD_NEGATIVE,
     "to_uint64_int": Rounding.TOWARD_ZERO, "to_uint64_xint": Rounding.TOWARD_ZERO,
 }
-_FORMAT_OPS = frozenset(["tosci", "toeng", "toexp", "toraw"])
+_FORMAT_OPS = frozenset(["tosci", "toeng", "toexp", "toraw", "tointellibbid"])
 
 
 class Outcome:
@@ -579,6 +579,8 @@ def _plan(case, ctx):
         return un(True, DecimalStyle.EXPONENTIAL, lambda x: x)
     if op == "toraw":
         return un(True, DecimalStyle.COEFFICIENT_EXPONENT, lambda x: x)
+    if op == "tointellibbid":
+        return un(True, DecimalStyle.INTEL_LIBBID, lambda x: x)
     # Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
     if op in ("from_int64", "from_uint64"):
         try:
