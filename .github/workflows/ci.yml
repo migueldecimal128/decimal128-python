@@ -51,4 +51,21 @@ jobs:
           pip install -e ".[test]"
 
       - name: Run the test suite (unit + public-API Rosetta)
-        run: pytest -q
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/test
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          pytest -q
+
+      - name: Rosetta totals
+        if: always()
+        shell: bash
+        run: bash .github/rosetta-totals.sh
+      - name: Upload Rosetta reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosetta-report-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: rosetta-report/
+          if-no-files-found: ignore

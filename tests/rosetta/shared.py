@@ -27,6 +27,7 @@ and each file's counts checked against its expected.tsv row.
 """
 
 import os
+import sys
 
 PORT = "python"
 RUNNER = "wrapper"
@@ -310,6 +311,23 @@ def _load():
     return d
 
 
+def emit(source, line):
+    """Print one report line. With ROSETTA_REPORT_DIR set (CI), the line is
+    appended to <dir>/<port>-<runner>-<source>.txt instead of going to stdout:
+    opened, written whole and closed, so that runners in parallel never split
+    a line. The CI step prints the totals and problems from those files."""
+    d = os.environ.get("ROSETTA_REPORT_DIR")
+    if d:
+        path = "%s/%s-%s-%s.txt" % (d, PORT, RUNNER, source)
+        try:
+            with open(path, "ab") as f:
+                f.write((line + "\n").encode("utf-8"))
+            return
+        except OSError:
+            print("rosetta: cannot append to %s" % path, file=sys.stderr)
+    print(line)
+
+
 class Report:
     """One source's ROSETTA lines and expected.tsv check (R-3, R-4)."""
 
@@ -326,8 +344,8 @@ class Report:
 
     def file(self, name, out):
         c = out.passed + out.skipped + out.failed
-        print("%s %s cases=%d passed=%d skipped=%d failed=%d"
-              % (self._prefix(), name, c, out.passed, out.skipped, out.failed))
+        emit(self.source, "%s %s cases=%d passed=%d skipped=%d failed=%d"
+             % (self._prefix(), name, c, out.passed, out.skipped, out.failed))
         self.cases += c
         self.passed += out.passed
         self.skipped += out.skipped
@@ -344,10 +362,10 @@ class Report:
                                    % (name, c, out.skipped, want[0], want[1]))
 
     def finish(self):
-        print("%s TOTAL cases=%d passed=%d skipped=%d failed=%d"
-              % (self._prefix(), self.cases, self.passed, self.skipped, self.failed))
+        emit(self.source, "%s TOTAL cases=%d passed=%d skipped=%d failed=%d"
+             % (self._prefix(), self.cases, self.passed, self.skipped, self.failed))
         for tag in sorted(self.reasons):
-            print("ROSETTA-SKIP %s %s %s %d %s" % (PORT, RUNNER, self.source, self.reasons[tag], tag))
+            emit(self.source, "ROSETTA-SKIP %s %s %s %d %s" % (PORT, RUNNER, self.source, self.reasons[tag], tag))
         self.check_rows(self.reported)
 
     def check_rows(self, selected):
@@ -364,7 +382,7 @@ class Report:
     def problems(self):
         """Mismatch and failure messages; empty when the source is clean."""
         for m in self.mismatches:
-            print("ROSETTA-MISMATCH %s %s %s %s" % (PORT, RUNNER, self.source, m))
+            emit(self.source, "ROSETTA-MISMATCH %s %s %s %s" % (PORT, RUNNER, self.source, m))
         out = list(self.mismatches) + self.failures
         if self.cases == 0 and not self.mismatches:
             out.append("%s: no Rosetta cases ran" % self.source)
