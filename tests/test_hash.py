@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Hashing consistent with IEEE == (WrapperLayer.md Section 4.2).
 
 Values equal under == hash equal (cohort members, both zeros), every NaN hashes

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """The public-API Rosetta conformance gate (WrapperLayer.md Section 7).
 
 Python is wrapper-only (its core is the vendored C, covered by C's own suite):

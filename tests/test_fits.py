@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Range predicates: fits_int64 / fits_uint64 (guard int64/uint64 conversion).
 
 Rounding-independent, conservative closed-interval semantics; -0 fits uint64

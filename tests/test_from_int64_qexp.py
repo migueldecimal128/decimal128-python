@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """from_int64_qexp: n * 10^qexp from a signed coefficient and a quantum exponent.
 
 In range it packs exactly; out of range it is scaleb. The reference for both is

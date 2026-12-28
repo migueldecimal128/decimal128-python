@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
 # SPDX-License-Identifier: MIT
 #
 # Build script: one extension module `decimal128._decimal128` compiled from the

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Swept op-benchmark harness for decimal128-python (op-benchmark store, Phase 4).
 
 Reads the shared swept corpus (resources/swept/<profile>/<band>.txt — the SAME

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3: compare, min/max, classification, quantum, conversion, formatting."""
 
 import pytest

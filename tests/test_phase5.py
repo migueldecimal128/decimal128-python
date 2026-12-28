@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 5: BID / DPD interchange (Section 4.7) -- lossless 128-bit patterns."""
 
 import pytest

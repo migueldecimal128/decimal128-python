@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Native-dialect corpus parser.
 
 A native line is a printed RosettaCase:

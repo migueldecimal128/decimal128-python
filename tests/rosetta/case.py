@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """The neutral Rosetta case model shared by the corpus parsers.
 
 Operand/result strings stay verbatim; decoding to Decimal128 is the dispatch

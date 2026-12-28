@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """IBM FPgen (fptest) parser, ported from the Rust reference `fptest.rs`.
 
 Line: <format><op> <round> [<traps>] <op1> [<op2>] -> <result> [<exceptions>].

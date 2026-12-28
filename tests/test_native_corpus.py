@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """native_corpus.select: native.index minus this port's native.exclude lines
 (NativeCorpusExclusionWorkOrder.md D-1..D-4), on inline text; and the real
 index in the resources submodule."""

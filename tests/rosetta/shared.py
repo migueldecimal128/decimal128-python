@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Rosetta: the shared run set (RosettaHarnessAlignmentWorkOrder.md R-1..R-4).
 
 What this harness runs from the dectest, fptest and Intel corpora is data in the

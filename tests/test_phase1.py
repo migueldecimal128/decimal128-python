@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 1: value type + core arithmetic, comparisons, sign, construction."""
 
 import pytest

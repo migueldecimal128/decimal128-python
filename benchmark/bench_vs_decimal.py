@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Same-process benchmark: decimal128.Decimal128 vs the stdlib decimal.Decimal.
 
 The doc hub's bench/python_decimal_bench.py times decimal.Decimal *alone* as an

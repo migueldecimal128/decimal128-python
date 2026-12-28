@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Public-API Rosetta driver (WrapperLayer.md Section 7), ported from the Rust
 reference `wrapper.rs`. Drives the three corpora through the PUBLIC decimal128
 surface only; only dispatch + comparison differ from the engine harness.

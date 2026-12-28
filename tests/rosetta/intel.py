@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Intel readtest.in (bid128) parser, ported from the Rust reference `intel.rs`.
 
 Line: <func> <rnd-int> <op1> [op2] [op3] <result> <flags-hex> [tail-attrs].

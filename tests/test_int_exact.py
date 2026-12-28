@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Exact int64 / uint64 conversions (WrapperLayer.md 4.8(b)).
 
 to_int64() / to_uint64() require an exact integer in range: a fractional value

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 4: the IEEE 754-2019 Section 9.2 elementary functions."""
 
 import pytest

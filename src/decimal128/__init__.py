@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """decimal128 -- a first-class Decimal128 type over the decimal128-c core.
 
 Phases 0-3: the immutable ``Decimal128`` value type (arithmetic, comparison,

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 0 gate: parse + add + str + == end-to-end through the C core."""
 
 from decimal128 import Decimal128

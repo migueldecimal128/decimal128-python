@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 2: context, flags, rounding, receiver-method arithmetic, traps."""
 
 import threading

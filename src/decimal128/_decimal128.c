@@ -1,3 +1,4 @@
+/* SPDX-FileCopyrightText: 2026 MiguelDecimal128
 /* SPDX-License-Identifier: MIT
  *
  * _decimal128.c -- Pure C extension replacement for decimal128 python wrapper.

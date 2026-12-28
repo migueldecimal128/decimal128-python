@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 7: the Finance facade (compositions over the core, ties-to-even)."""
 
 import pytest

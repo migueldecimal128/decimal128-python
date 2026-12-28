@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Cowlishaw dectest parser, ported from the Rust reference `dectest.rs`.
 
 Directive lines (`key: value`) update a running environment; test lines (with
