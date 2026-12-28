@@ -427,15 +427,15 @@ static Py_hash_t Decimal128_hash(PyObject *self) {
 
 #define PROP_CHECK(name, c_func) static PyObject *Decimal128_##name(Decimal128Object *self, void *closure) {     return PyBool_FromLong(c_func(self->_v)); }
 
-PROP_CHECK(is_nan, d128_isNAN)
-PROP_CHECK(is_signaling_nan, d128_isSNAN)
+PROP_CHECK(is_nan, d128_isNaN)
+PROP_CHECK(is_signaling_nan, d128_isSignaling)
 PROP_CHECK(is_finite, d128_isFinite)
-PROP_CHECK(is_infinite, d128_isINF)
-PROP_CHECK(is_zero, d128_isZER)
+PROP_CHECK(is_infinite, d128_isInfinite)
+PROP_CHECK(is_zero, d128_isZero)
 PROP_CHECK(is_normal, d128_isNormal)
 PROP_CHECK(is_subnormal, d128_isSubnormal)
 PROP_CHECK(is_canonical, d128_isCanonical)
-PROP_CHECK(is_negative, d128_isNegative)
+PROP_CHECK(is_negative, d128_isSignMinus)
 PROP_CHECK(fits_int64, d128_fitsInt64)
 PROP_CHECK(fits_uint64, d128_fitsUInt64)
 
@@ -453,21 +453,21 @@ static int _signum_to_cmp(int n) {
 static PyObject *Decimal128_compare(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    int cmp = d128_comparePartial(self->_v, ov);
+    int cmp = d128_cmp754Quiet(self->_v, ov);
     return PyObject_CallFunction(DecimalComparisonClass, "i", cmp);
 }
 
 static PyObject *Decimal128_total_ordering(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    int cmp = _signum_to_cmp(d128_compareTotal(self->_v, ov));
+    int cmp = _signum_to_cmp(d128_cmpTotal(self->_v, ov));
     return PyObject_CallFunction(DecimalComparisonClass, "i", cmp);
 }
 
 static PyObject *Decimal128_total_magnitude_ordering(Decimal128Object *self, PyObject *other) {
     D128 ov;
     if (!_vof(other, &ov)) return NULL;
-    int cmp = _signum_to_cmp(d128_compareTotalMag(self->_v, ov));
+    int cmp = _signum_to_cmp(d128_cmpTotalMag(self->_v, ov));
     return PyObject_CallFunction(DecimalComparisonClass, "i", cmp);
 }
 
@@ -815,7 +815,7 @@ static PyObject *Decimal128_int(Decimal128Object *self) {
     Context c = context_make(2, &f); /* ROUND_TOWARD_ZERO */
     int64_t r = d128_toInt64TowardZero_ctxnull(self->_v, &c);
     if (f.bits & 1) { /* invalidOperation */
-        if (d128_isNAN(self->_v)) {
+        if (d128_isNaN(self->_v)) {
             PyErr_SetString(PyExc_ValueError, "cannot convert Decimal128 NaN to integer");
         } else {
             PyErr_SetString(PyExc_OverflowError, "Decimal128 out of int64 range for int()");
@@ -834,7 +834,7 @@ static int _require_exact_integer(D128 x) {
     /* x == trunc(x) is false for any fractional part and for NaN; Infinity
        passes here but is caught by the range check in the caller. */
     if (!d128_isEqual(x, d128_roundToIntegralTowardZero(x))) {
-        if (d128_isNAN(x)) {
+        if (d128_isNaN(x)) {
             PyErr_SetString(PyExc_ValueError, "cannot convert Decimal128 NaN to integer");
         } else {
             PyErr_SetString(PyExc_ValueError, "Decimal128 has a fractional part; not an exact integer");
@@ -2102,7 +2102,7 @@ static PyObject *DecimalContext_compare(DecimalContextObject *self, PyObject *ar
     if (!_vof(a_obj, &av) || !_vof(b_obj, &bv)) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    int cmp = d128_comparePartial_ctx(av, bv, &c);
+    int cmp = d128_cmp754Quiet_ctx(av, bv, &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
@@ -2119,7 +2119,7 @@ static PyObject *DecimalContext_compare_signaling(DecimalContextObject *self, Py
     if (!_vof(a_obj, &av) || !_vof(b_obj, &bv)) return NULL;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    int cmp = d128_comparePartialSignaling_ctx(av, bv, &c);
+    int cmp = d128_cmp754Signaling_ctx(av, bv, &c);
     self->flags |= f.bits;
     int trapped = f.bits & self->traps;
     if (trapped) {
@@ -2795,7 +2795,7 @@ static PyObject *Finance_irr(PyObject *self, PyObject *args) {
     D128 r = d128_irr_tte(arr, n, guess, tol, (int)max_iter);
     free(arr);
     PyObject *res = _wrap(r);
-    if (d128_isNAN(r)) {
+    if (d128_isNaN(r)) {
         Py_DECREF(res);
         Py_RETURN_NONE;
     }
@@ -2817,7 +2817,7 @@ static PyObject *Finance_irr_default(PyObject *self, PyObject *cf_obj) {
     D128 r = d128_irr_tte(arr, n, guess, tol, 200);
     free(arr);
     PyObject *res = _wrap(r);
-    if (d128_isNAN(r)) {
+    if (d128_isNaN(r)) {
         Py_DECREF(res);
         Py_RETURN_NONE;
     }
