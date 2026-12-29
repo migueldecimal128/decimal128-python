@@ -299,7 +299,7 @@ static int Decimal128_init(Decimal128Object *self, PyObject *args, PyObject *kwd
 
 static PyObject *Decimal128_str(Decimal128Object *self) {
     char buf[64];
-    int n = d128_format(self->_v, FORMAT_AUTO, buf);
+    int n = d128_format(buf, self->_v, FORMAT_AUTO);
     return PyUnicode_FromStringAndSize(buf, n);
 }
 
@@ -806,7 +806,7 @@ static PyObject *Decimal128_to_string(Decimal128Object *self, PyObject *args) {
         if (PyErr_Occurred()) return NULL;
     }
     char buf[64];
-    int n = d128_format(self->_v, style, buf);
+    int n = d128_format(buf, self->_v, style);
     return PyUnicode_FromStringAndSize(buf, n);
 }
 
