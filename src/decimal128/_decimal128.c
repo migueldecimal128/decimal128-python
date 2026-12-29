@@ -264,7 +264,7 @@ static int Decimal128_init(Decimal128Object *self, PyObject *args, PyObject *kwd
         PyObject *ascii = PyUnicode_AsASCIIString(value);
         if (!ascii) return -1;
         const char *s = PyBytes_AsString(ascii);
-        int ok = d128_parse(s, &self->_v);
+        int ok = d128_parse(&self->_v, s);
         Py_DECREF(ascii);
         if (!ok) {
             PyErr_Format(PyExc_ValueError, "invalid Decimal128 literal: %R", value);
@@ -281,7 +281,7 @@ static int Decimal128_init(Decimal128Object *self, PyObject *args, PyObject *kwd
         Py_DECREF(str_val);
         if (!ascii) return -1;
         const char *s = PyBytes_AsString(ascii);
-        int ok = d128_parse(s, &self->_v);
+        int ok = d128_parse(&self->_v, s);
         Py_DECREF(ascii);
         if (!ok) {
             PyErr_Format(PyExc_ValueError, "invalid Decimal128 literal: %R", value);
@@ -696,7 +696,7 @@ static PyObject *Decimal128_parse(PyObject *cls, PyObject *args) {
     if (!ascii) return NULL;
     const char *s = PyBytes_AsString(ascii);
     D128 out;
-    int ok = d128_parse(s, &out);
+    int ok = d128_parse(&out, s);
     Py_DECREF(ascii);
     if (!ok) {
         Py_RETURN_NONE;
@@ -2408,7 +2408,7 @@ static PyObject *DecimalContext_parse_or_nan(DecimalContextObject *self, PyObjec
     D128 out;
     Flags f = flags_make();
     Context c = context_make(self->rounding, &f);
-    if (!d128_parse_ctx(s, &c, &out)) {
+    if (!d128_parse_ctx(&out, s, &c)) {
         out = D128_QNAN0;
     }
     Py_DECREF(ascii);
@@ -2667,7 +2667,7 @@ static PyObject *Finance_amortization_schedule(PyObject *self, PyObject *args) {
         PyErr_NoMemory();
         return NULL;
     }
-    d128_amortizationSchedule_tte(p, r, (int)n, rows);
+    d128_amortizationSchedule_tte(rows, p, r, (int)n);
 
     PyObject *list = PyList_New(n);
     if (!list) {
